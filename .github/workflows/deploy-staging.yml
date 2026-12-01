@@ -1,0 +1,73 @@
+name: Deploy QC CheckSheet to Staging (With CI Gate)
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch: # Tombol manual trigger
+
+jobs:
+  build-and-deploy:
+    runs-on: [self-hosted, staging]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # --- Pengetesan Backend QC CheckSheet ---
+      - name: Install & Test Backend
+        run: |
+          cd backend
+          npm install --no-audit --no-fund
+          npm run lint
+          npm run test -- --passWithNoTests
+
+      # --- Pengetesan Frontend QC CheckSheet ---
+      - name: Install & Test Frontend
+        run: |
+          cd frontend
+          npm install --no-audit --no-fund
+          npm run build
+
+      # --- Eksekusi Deployment ke Staging ---
+      # - name: Execute Deployment Scripts
+      #   run: |
+      #     echo "=== Masuk ke folder aplikasi QC CheckSheet ==="
+      #     cd /opt/F3-SuperApps/QC/QC-Form
+
+      #     echo "=== Perubahan lokal di server (dicatat sebelum dibuang) ==="
+      #     git status --short
+      #     git diff
+
+      #     echo "=== Mengambil kode terbaru dari branch dev ==="
+      #     git fetch origin dev
+      #     git checkout dev
+      #     git reset --hard origin/dev
+
+      #     echo "=== Service yang terdaftar di compose ==="
+      #     docker compose config --services
+
+      #     echo "=== Memperbarui dan Build ulang Container QC CheckSheet ==="
+      #     docker compose up -d --build --no-deps --remove-orphans qcform-backend qcform-frontend
+
+      #     echo "=== Menjalankan Database Seeder ==="
+      #     # Beri jeda singkat jika backend butuh waktu koneksi awal ke DB
+      #     sleep 5
+      #     # docker compose exec -T qcform-backend npm run seed:gl
+
+      #     echo "=== FIX 502: Refresh Nginx Gateway DNS Cache ==="
+      #     docker exec f3_nginx_gateway nginx -s reload
+
+      #     echo "=== Membersihkan image lama yang tidak terpakai ==="
+      #     docker image prune -f
+
+      # --- Pembersihan Workspace Runner (Agar Disk VM Staging Hemat) ---
+      - name: Clean Runner Workspace
+        if: always() # Menjamin pembersihan tetap berjalan walau deploy sukses atau gagal
+        run: |
+          echo "=== Membersihkan node_modules & build cache di Staging ==="
+          rm -rf backend/node_modules frontend/node_modules frontend/.nuxt frontend/.output frontend/dist

@@ -1,0 +1,33 @@
+{
+  "name": "frontend",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@fancyapps/ui": "^5.0.36",
+    "@lucide/vue": "^1.80.0",
+    "@nuxt/fonts": "^0.14.0",
+    "@pinia/nuxt": "^0.11.3",
+    "apexcharts": "^5.16.0",
+    "bwip-js": "^4.11.4",
+    "clsx": "^2.1.1",
+    "nuxt": "^4.4.8",
+    "pdf-lib": "^1.17.1",
+    "pinia": "^3.0.4",
+    "tailwind-merge": "^3.6.0",
+    "vue": "^3.5.38",
+    "vue-router": "^5.1.0",
+    "vue-sonner": "^2.0.9",
+    "vue3-apexcharts": "1.11.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@nuxtjs/tailwindcss": "^6.14.0"
+  }
+}

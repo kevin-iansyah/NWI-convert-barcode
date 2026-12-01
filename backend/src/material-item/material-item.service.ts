@@ -1,0 +1,125 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+  toPaginated,
+} from 'src/common/pagination/pagination';
+import { MaterialItem } from './entities/material-item.entity';
+import { CreateMaterialItemDto } from './dto/create-material-item.dto';
+import { UpdateMaterialItemDto } from './dto/update-material-item.dto';
+
+/** Filter daftar material item; semua field opsional. */
+export interface MaterialItemListFilter {
+  /** Cari di Material Code atau Product Name (tidak peka huruf besar/kecil). */
+  search?: string;
+  /** true = hanya aktif, false = hanya nonaktif, undefined = semua. */
+  isActive?: boolean;
+}
+
+@Injectable()
+export class MaterialItemService {
+  constructor(
+    @InjectRepository(MaterialItem)
+    private readonly itemRepo: Repository<MaterialItem>,
+  ) {}
+
+  /* ==========================================================================
+   * QUERY & DETAIL
+   * ========================================================================== */
+
+  /** Query dasar daftar material item, urut Material Code; dipakai findAll dan findPage. */
+  private listQuery(filter: MaterialItemListFilter) {
+    const qb = this.itemRepo.createQueryBuilder('i');
+
+    if (filter.search?.trim()) {
+      qb.andWhere(
+        '(LOWER(i.materialCode) LIKE :q OR LOWER(i.productName) LIKE :q)',
+        { q: `%${filter.search.trim().toLowerCase()}%` },
+      );
+    }
+    if (filter.isActive !== undefined) {
+      qb.andWhere('i.isActive = :active', { active: filter.isActive });
+    }
+
+    return qb.orderBy('i.materialCode', 'ASC');
+  }
+
+  /** Daftar material item tanpa paginasi, bisa difilter (lihat MaterialItemListFilter). */
+  findAll(filter: MaterialItemListFilter) {
+    return this.listQuery(filter).getMany();
+  }
+
+  /** Daftar material item berhalaman; page dan limit dibatasi ke rentang yang aman. */
+  async findPage(
+    filter: MaterialItemListFilter,
+    page = 1,
+    limit = DEFAULT_PAGE_SIZE,
+  ) {
+    const safePage = Math.max(1, Math.floor(page));
+    const safeLimit = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(limit)));
+    const [data, total] = await this.listQuery(filter)
+      .skip((safePage - 1) * safeLimit)
+      .take(safeLimit)
+      .getManyAndCount();
+    return toPaginated(data, total, safePage, safeLimit);
+  }
+
+  /** Satu material item berdasarkan id; 404 bila tidak ada. */
+  async findOne(id: number) {
+    const item = await this.itemRepo.findOne({ where: { id } });
+    if (!item) {
+      throw new NotFoundException(`Material item #${id} tidak ditemukan`);
+    }
+    return item;
+  }
+
+  /* ==========================================================================
+   * TAMBAH, UBAH & STATUS
+   * ========================================================================== */
+
+  /** Tambah material item baru; 409 bila Material Code sudah terdaftar. */
+  async create(dto: CreateMaterialItemDto) {
+    await this.assertCodeFree(dto.materialCode);
+    return this.itemRepo.save(this.itemRepo.create(dto));
+  }
+
+  /**
+   * Ubah material item (parsial). Material Code boleh diganti selama belum dipakai item lain.
+   * Label yang sudah tercetak tidak terpengaruh karena datanya disimpan sebagai snapshot saat cetak.
+   */
+  async update(id: number, dto: UpdateMaterialItemDto) {
+    const item = await this.findOne(id);
+    if (dto.materialCode && dto.materialCode !== item.materialCode) {
+      await this.assertCodeFree(dto.materialCode, id);
+    }
+    Object.assign(item, dto);
+    return this.itemRepo.save(item);
+  }
+
+  /** Aktifkan/nonaktifkan material item. Tidak dihapus agar riwayat label tetap bisa ditelusur. */
+  async setActive(id: number, isActive: boolean) {
+    const item = await this.findOne(id);
+    item.isActive = isActive;
+    return this.itemRepo.save(item);
+  }
+
+  /* ==========================================================================
+   * HELPER
+   * ========================================================================== */
+
+  /** Pastikan Material Code belum dipakai item lain (exceptId = item yang sedang diubah). */
+  private async assertCodeFree(materialCode: string, exceptId?: number) {
+    const existing = await this.itemRepo.findOne({ where: { materialCode } });
+    if (existing && existing.id !== exceptId) {
+      throw new ConflictException(
+        `Material Code ${materialCode} sudah terdaftar`,
+      );
+    }
+  }
+}

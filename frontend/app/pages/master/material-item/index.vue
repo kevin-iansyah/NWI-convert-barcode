@@ -1,0 +1,385 @@
+<template>
+  <div class="max-w-7xl mx-auto space-y-6 md:space-y-8 px-2 md:px-0">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-20">
+      <page-header title="Master Material Item" subtitle="Data tetap Material Code & spesifikasi produk untuk label barcode roll" />
+
+      <ui-button variant="brand-navy" :icon="Plus" @click="openCreateModal">Tambah Material Item</ui-button>
+    </div>
+
+    <!-- Table -->
+    <div class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm w-full min-w-0 overflow-hidden">
+      <loading-panel-table v-if="loading" message="Memuat data material item..." />
+
+      <empty-state-table v-else-if="itemList.length === 0" :icon="Package" message="Belum ada master data material item terdaftar." description='Gunakan tombol "Tambah Material Item" untuk menambah data.' />
+
+      <empty-state-table v-else-if="filteredItems.length === 0" :icon="Search" message="Tidak ada material item yang cocok." description="Ubah kata kunci pencarian atau filter status." />
+
+      <div v-else>
+        <!-- Filter -->
+        <div class="flex flex-col sm:flex-row gap-3 p-4">
+          <div class="flex-1">
+            <ui-input v-model="searchQuery" type="text" :icon="Search" placeholder="Cari Material Code, Product Name, atau Spec..." />
+          </div>
+          <div class="sm:w-56">
+            <ui-select v-model="statusFilter" :options="statusOptions" />
+          </div>
+        </div>
+
+        <!-- Tabel -->
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-100 text-xs">
+            <thead class="sticky top-0 z-10 bg-brand-blue backdrop-blur-md text-white text-[11px] uppercase font-bold tracking-wider shadow-[0_1px_0_rgba(15,23,42,.05)]">
+              <tr>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-left w-12">No</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-left">Material Code</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-left">Product Name</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-left">Spec</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Berat (kg)</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Panjang (m)</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-center">Kertas</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-center">Status</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-center w-52">Aksi Kontrol</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-50 text-slate-600">
+              <tr v-for="(it, idx) in filteredItems" :key="it.id" class="bg-white hover:bg-slate-50/50 transition-colors" :class="{ 'opacity-60': !it.isActive }">
+                <td class="px-3 md:px-5 py-3 md:py-4 font-semibold text-slate-400">{{ idx + 1 }}</td>
+                <td class="px-3 md:px-5 py-3 md:py-4 font-bold text-slate-800 font-mono">{{ it.materialCode }}</td>
+                <td class="px-3 md:px-5 py-3 md:py-4 font-semibold text-slate-800">{{ it.productName }}</td>
+                <td class="px-3 md:px-5 py-3 md:py-4 font-medium">{{ it.spec }}</td>
+                <td class="px-3 md:px-5 py-3 md:py-4 text-right font-medium tabular-nums">{{ formatNumber(it.weight) }}</td>
+                <td class="px-3 md:px-5 py-3 md:py-4 text-right font-medium tabular-nums">{{ formatNumber(it.length) }}</td>
+                <td class="px-3 md:px-5 py-3 md:py-4 text-center">
+                  <div class="inline-flex items-center gap-2">
+                    <span class="w-4 h-4 rounded-full border border-slate-300 shrink-0" :style="{ backgroundColor: it.paperColor }"></span>
+                    <span class="font-semibold">{{ it.paperColorName }}</span>
+                  </div>
+                </td>
+                <td class="px-3 md:px-5 py-3 md:py-4 text-center">
+                  <ui-badge :variant="it.isActive ? 'emerald' : 'slate'" tone="soft">{{ it.isActive ? "Aktif" : "Nonaktif" }}</ui-badge>
+                </td>
+                <td class="px-3 md:px-5 py-3 md:py-4 text-center">
+                  <div class="flex items-center justify-center gap-2">
+                    <ui-button variant="blue" tone="solid" @click="openEditModal(it)">Edit</ui-button>
+                    <ui-button :variant="it.isActive ? 'rose' : 'emerald'" tone="solid" :disabled="togglingId === it.id" @click="toggleActive(it)">
+                      {{ it.isActive ? "Nonaktifkan" : "Aktifkan" }}
+                    </ui-button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Tambah/Edit Material Item -->
+    <Teleport to="body">
+      <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0" leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0">
+        <div v-if="isModalOpen" class="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm" @click.self="closeModal">
+          <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 scale-95" leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0 scale-95">
+            <div v-if="isModalOpen" class="bg-white rounded-3xl p-4 md:p-6 max-w-lg w-full shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
+              <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-blue to-blue-600 flex items-center justify-center text-white shrink-0">
+                    <component :is="isEditMode ? Settings2 : PackagePlus" class="w-4 h-4" />
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-sm font-black text-slate-800 truncate">
+                      {{ isEditMode ? "Update Data Material Item" : "Registrasi Material Item Baru" }}
+                    </h3>
+                    <p class="text-[11px] text-slate-400 font-semibold">Sumber isi label barcode roll</p>
+                  </div>
+                </div>
+                <button @click="closeModal" type="button" class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
+                  <X class="w-4 h-4" />
+                </button>
+              </div>
+
+              <form @submit.prevent="submitForm" class="space-y-4">
+                <form-group label="Material Code (Code No.)">
+                  <ui-input v-model="form.materialCode" type="text" required placeholder="Contoh: 360374400" />
+                </form-group>
+
+                <form-group label="Product Name">
+                  <ui-input v-model="form.productName" type="text" required placeholder="Contoh: KNI-II-23" />
+                </form-group>
+
+                <form-group label="Spec">
+                  <ui-input v-model="form.spec" type="text" required placeholder="Contoh: 80/mm" />
+                </form-group>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <form-group label="Berat Standar (kg)">
+                    <ui-input v-model="form.weight" type="number" required placeholder="Contoh: 6.44" />
+                  </form-group>
+                  <form-group label="Panjang Standar (m)">
+                    <ui-input v-model="form.length" type="number" required placeholder="Contoh: 3500" />
+                  </form-group>
+                </div>
+
+                <form-group label="Warna Kertas Label">
+                  <div class="space-y-3">
+                    <!-- Swatch cepat untuk warna yang umum dipakai -->
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        v-for="p in colorPresets"
+                        :key="p.hex"
+                        type="button"
+                        :title="p.name"
+                        class="w-8 h-8 rounded-full border-2 transition-all"
+                        :class="form.paperColor.toUpperCase() === p.hex ? 'border-brand-navy ring-2 ring-brand-navy/30 scale-110' : 'border-slate-300 hover:scale-105'"
+                        :style="{ backgroundColor: p.hex }"
+                        @click="applyPreset(p)"
+                      />
+                    </div>
+
+                    <!-- Color picker bebas + nama warna -->
+                    <div class="flex items-center gap-3">
+                      <input v-model="form.paperColor" type="color" aria-label="Pilih warna kertas" class="h-10 w-14 shrink-0 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
+                      <div class="flex-1">
+                        <ui-input v-model="form.paperColorName" type="text" required placeholder="Nama warna, contoh: Kuning" />
+                      </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 font-semibold">Kode: {{ form.paperColor.toUpperCase() }} &bull; RGB: {{ rgbText }}</p>
+                  </div>
+                </form-group>
+
+                <!-- Footer Buttons -->
+                <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
+                  <ui-button variant="slate" tone="soft" @click="closeModal" :disabled="isSubmitting">Batal</ui-button>
+                  <ui-button variant="brand-navy" :icon="isSubmitting ? SpinningLoader : undefined" :class="isSubmitting ? 'opacity-70 pointer-events-none' : ''" @click="submitForm" :disabled="isSubmitting">{{ isSubmitText }}</ui-button>
+                </div>
+              </form>
+            </div>
+          </Transition>
+        </div>
+      </Transition>
+    </Teleport>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, h } from "vue";
+import { toast } from "vue-sonner";
+import { Plus, Search, Settings2, Package, PackagePlus, X, Loader2 } from "@lucide/vue";
+
+useHead({ title: "Master Material Item" });
+
+// ui-button meneruskan class ukuran ke ikon secara otomatis (fallthrough attrs),
+// jadi wrapper ini cukup nambahin animate-spin tanpa perlu ubah ui-button.
+const SpinningLoader = () => h(Loader2, { class: "animate-spin" });
+
+const config = useRuntimeConfig();
+const tokenCookie = useCookie("qc_checksheet_token");
+
+// Pilihan cepat warna kertas; warna lain bisa dipilih bebas lewat color picker
+const colorPresets = [
+  { name: "Kuning", hex: "#F6D35B" },
+  { name: "Putih", hex: "#FFFFFF" },
+  { name: "Biru", hex: "#7FB2E5" },
+  { name: "Hijau", hex: "#8FD19E" },
+  { name: "Merah", hex: "#E57373" },
+  { name: "Abu-abu", hex: "#BDBDBD" },
+];
+
+const statusOptions = [
+  { label: "Semua Status", value: "ALL" },
+  { label: "Aktif", value: "ACTIVE" },
+  { label: "Nonaktif", value: "INACTIVE" },
+];
+
+interface MaterialItemPayload {
+  id: number;
+  materialCode: string;
+  productName: string;
+  spec: string;
+  weight: number;
+  length: number;
+  paperColor: string; // hex #RRGGBB
+  paperColorName: string;
+  isActive: boolean;
+}
+
+const itemList = ref<MaterialItemPayload[]>([]);
+const loading = ref(false);
+const togglingId = ref<number | null>(null);
+
+// Filter dijalankan di sisi klien karena jumlah material item relatif sedikit
+const searchQuery = ref("");
+const statusFilter = ref("ALL");
+
+const isModalOpen = ref(false);
+const isEditMode = ref(false);
+const selectedItemId = ref<number | null>(null);
+const isSubmitting = ref(false);
+
+// Berat dan panjang ikut tipe input (bisa string); diubah ke number saat submit
+const emptyForm = () => ({
+  materialCode: "",
+  productName: "",
+  spec: "",
+  weight: "" as string | number,
+  length: "" as string | number,
+  paperColor: "#F6D35B",
+  paperColorName: "Kuning",
+});
+const form = ref(emptyForm());
+
+const isSubmitText = computed(() => {
+  if (isSubmitting.value) return "Menyimpan...";
+  return isEditMode.value ? "Simpan Perubahan" : "Daftarkan Material Item";
+});
+
+/** Tampilan RGB dari kode hex yang dipilih, mis. "246, 211, 91". */
+const rgbText = computed(() => {
+  const hex = form.value.paperColor.replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return "-";
+  const n = parseInt(hex, 16);
+  return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+});
+
+const applyPreset = (preset: { name: string; hex: string }) => {
+  form.value.paperColor = preset.hex;
+  form.value.paperColorName = preset.name;
+};
+
+const filteredItems = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  return itemList.value.filter((it) => {
+    if (statusFilter.value === "ACTIVE" && !it.isActive) return false;
+    if (statusFilter.value === "INACTIVE" && it.isActive) return false;
+    if (!q) return true;
+    return [it.materialCode, it.productName, it.spec].some((v) => v?.toLowerCase().includes(q));
+  });
+});
+
+onMounted(async () => {
+  await fetchItems();
+});
+
+const fetchItems = async () => {
+  loading.value = true;
+  try {
+    const res: any = await $fetch("/material-item", {
+      baseURL: config.public.apiBaseUrl,
+      method: "GET",
+      headers: { Authorization: `Bearer ${tokenCookie.value}` },
+    });
+    itemList.value = res;
+  } catch (err: any) {
+    console.error("Gagal memuat daftar material item:", err);
+    toast?.error("Gagal Memuat Data Material Item", {
+      description: err.data?.message || "Terjadi kesalahan saat mengambil daftar material item dari server.",
+    });
+  } finally {
+    loading.value = false;
+  }
+};
+
+const openCreateModal = () => {
+  isEditMode.value = false;
+  selectedItemId.value = null;
+  form.value = emptyForm();
+  isModalOpen.value = true;
+};
+
+const openEditModal = (item: MaterialItemPayload) => {
+  isEditMode.value = true;
+  selectedItemId.value = item.id;
+  form.value = {
+    materialCode: item.materialCode,
+    productName: item.productName,
+    spec: item.spec,
+    weight: item.weight,
+    length: item.length,
+    paperColor: item.paperColor,
+    paperColorName: item.paperColorName,
+  };
+  isModalOpen.value = true;
+};
+
+const closeModal = () => {
+  isModalOpen.value = false;
+};
+
+const submitForm = async () => {
+  isSubmitting.value = true;
+  try {
+    const payload = {
+      materialCode: form.value.materialCode.trim(),
+      productName: form.value.productName.trim(),
+      spec: form.value.spec.trim(),
+      weight: Number(form.value.weight),
+      length: Number(form.value.length),
+      paperColor: form.value.paperColor.toUpperCase(),
+      paperColorName: form.value.paperColorName.trim(),
+    };
+
+    if (isEditMode.value && selectedItemId.value) {
+      await $fetch(`/material-item/${selectedItemId.value}`, {
+        baseURL: config.public.apiBaseUrl,
+        method: "PATCH",
+        body: payload,
+        headers: { Authorization: `Bearer ${tokenCookie.value}` },
+      });
+
+      toast?.success("Material Item Diperbarui", {
+        description: `Data material item "${payload.materialCode}" berhasil diperbarui.`,
+      });
+    } else {
+      await $fetch("/material-item", {
+        baseURL: config.public.apiBaseUrl,
+        method: "POST",
+        body: payload,
+        headers: { Authorization: `Bearer ${tokenCookie.value}` },
+      });
+
+      toast?.success("Material Item Berhasil Terdaftar", {
+        description: `Material item baru "${payload.materialCode}" telah ditambahkan ke master.`,
+      });
+    }
+
+    closeModal();
+    await fetchItems();
+  } catch (err: any) {
+    console.error("Gagal memproses data material item:", err);
+    // Validasi backend bisa berupa array pesan; gabungkan agar terbaca di toast
+    const msg = Array.isArray(err.data?.message) ? err.data.message.join(", ") : err.data?.message;
+    toast?.error("Gagal Menyimpan Data", {
+      description: msg || "Terjadi kesalahan sistem saat memproses data material item.",
+    });
+  } finally {
+    isSubmitting.value = false;
+  }
+};
+
+/** Aktifkan/nonaktifkan material item; tidak dihapus agar riwayat label tetap utuh. */
+const toggleActive = async (item: MaterialItemPayload) => {
+  togglingId.value = item.id;
+  const next = !item.isActive;
+  try {
+    await $fetch(`/material-item/${item.id}/active`, {
+      baseURL: config.public.apiBaseUrl,
+      method: "PATCH",
+      body: { isActive: next },
+      headers: { Authorization: `Bearer ${tokenCookie.value}` },
+    });
+
+    toast?.success(next ? "Material Item Diaktifkan" : "Material Item Dinonaktifkan", {
+      description: `Material item "${item.materialCode}" ${next ? "kembali tersedia untuk cetak label." : "tidak lagi muncul untuk operator."}`,
+    });
+    await fetchItems();
+  } catch (err: any) {
+    console.error("Gagal mengubah status material item:", err);
+    toast?.error("Gagal Mengubah Status", {
+      description: err.data?.message || "Status material item tidak dapat diubah. Silakan coba lagi.",
+    });
+  } finally {
+    togglingId.value = null;
+  }
+};
+
+const formatNumber = (n: number) => Number(n).toLocaleString("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+</script>

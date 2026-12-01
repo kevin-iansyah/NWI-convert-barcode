@@ -1,0 +1,74 @@
+name: Deploy QC CheckSheet to Production (Main VM)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: [self-hosted, production]
+    if: github.repository == 'UCI-ID/qcform-dev' # <--- KUNCIAN PENGAMAN PROD
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # --- Pengetesan Backend QC CheckSheet ---
+      - name: Install & Test Backend
+        run: |
+          cd backend
+          npm install --no-audit --no-fund
+          npm run lint
+
+      # --- Pengetesan Frontend QC CheckSheet ---
+      - name: Install & Test Frontend
+        run: |
+          cd frontend
+          npm install --no-audit --no-fund
+          npm run build
+
+      # --- Eksekusi Deployment ke Production ---
+      # DINONAKTIFKAN SEMENTARA: belum siap push ke server, tinggal un-comment kalau sudah oke.
+      # - name: Execute Production Deployment Scripts
+      #   run: |
+      #     echo "=== [PROD] Masuk ke folder aplikasi QC CheckSheet ==="
+      #     cd /opt/F3-SuperApps/QC-CheckSheet
+      #
+      #     echo "=== [PROD] Perubahan lokal di server (dicatat sebelum dibuang) ==="
+      #     git status --short
+      #     git diff
+      #
+      #     echo "=== [PROD] Mengambil kode terbaru dari branch main ==="
+      #     git fetch origin main
+      #     git checkout main
+      #     git reset --hard origin/main
+      #
+      #     echo "=== [PROD] Service yang terdaftar di compose ==="
+      #     docker compose config --services
+      #
+      #     echo "=== [PROD] Memperbarui dan Build ulang Container QC CheckSheet ==="
+      #     docker compose up -d --build --no-deps --remove-orphans qcform-backend qcform-frontend
+      #
+      #     echo "=== Menjalankan Database Seeder ==="
+      #     # Beri jeda singkat jika backend butuh waktu koneksi awal ke DB
+      #     sleep 5
+      #     docker compose exec -T qcform-backend npm run seed:prod
+      #
+      #     echo "=== [PROD] FIX 502: Refresh Nginx Gateway DNS Cache ==="
+      #     docker exec f3_nginx_gateway nginx -s reload
+      #
+      #     echo "=== [PROD] Membersihkan image lama agar disk hemat ==="
+      #     docker image prune -f
+
+      # --- Pembersihan Workspace Runner (Agar Disk VM Production Hemat) aman ---
+      - name: Clean Runner Workspace
+        if: always()
+        run: |
+          echo "=== Membersihkan node_modules & build cache di Production ==="
+          rm -rf backend/node_modules frontend/node_modules frontend/.nuxt frontend/.output frontend/dist

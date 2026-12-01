@@ -1,0 +1,65 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap");
+
+html,
+body,
+#__nuxt {
+  font-family: "DM Sans", sans-serif;
+}
+
+.check-brand {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 1rem !important;
+  height: 1rem !important;
+  border: 1px solid #000066; /* ganti dengan warna brand-navy kamu */
+  border-radius: 0.25rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.check-brand:checked {
+  background: #000066; /* brand-navy */
+}
+
+.check-brand:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+
+.check-brand-no-border {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 1rem !important;
+  height: 1rem !important;
+  border: 0px solid #000066; /* ganti dengan warna brand-navy kamu */
+  border-radius: 0.25rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.check-brand-no-border:checked {
+  background: #000066; /* brand-navy */
+}
+
+.check-brand-no-border:checked::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
