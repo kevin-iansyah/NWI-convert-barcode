@@ -4,7 +4,10 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToMany,
+  JoinTable,
 } from 'typeorm';
+import { Machine } from '../../machine/entities/machine.entity';
 
 /** Kolom decimal dikembalikan driver sebagai string; transformer ini mengubahnya kembali ke number. */
 const decimalToNumber = {
@@ -70,6 +73,28 @@ export class MaterialItem {
   /** Nama warna untuk peringatan ke operator (mis. 'Kuning'). */
   @Column({ type: 'varchar', length: 30 })
   paperColorName!: string;
+
+  /* ----- Setting No. Lot ----- */
+
+  /**
+   * Mesin yang boleh dipakai untuk memproduksi material ini (boleh lebih dari satu).
+   * Kode lot mesin (Machine.lotCode) menjadi bagian ① Lot No.
+   */
+  @ManyToMany(() => Machine)
+  @JoinTable({ name: 'material_item_machines' })
+  machines!: Machine[];
+
+  /**
+   * Jumlah roll kecil dari satu roll besar (per bundle), angka pasti (mis. 4).
+   * Nullable agar data lama (dibuat sebelum kolom ini ada) tidak gagal saat sinkronisasi;
+   * untuk material baru wajib diisi lewat DTO, material lama dilengkapi lewat Edit.
+   */
+  @Column({ type: 'int', nullable: true })
+  rollsPerBundle!: number | null;
+
+  /** Toleransi +/- jumlah roll per bundle (mis. 1 berarti 4 ± 1 = 3..5). 0 = harus pas. */
+  @Column({ type: 'int', default: 0 })
+  rollsPerBundleTolerance!: number;
 
   /** false = dinonaktifkan: tidak muncul untuk operator, riwayat lama tetap utuh. */
   @Column({ type: 'boolean', default: true })

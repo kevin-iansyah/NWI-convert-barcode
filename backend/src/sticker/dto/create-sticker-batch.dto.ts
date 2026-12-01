@@ -1,4 +1,4 @@
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -6,7 +6,7 @@ import {
   IsInt,
   IsOptional,
   IsPositive,
-  Matches,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -39,17 +39,41 @@ export class CreateStickerBatchDto {
   @IsPositive()
   picId!: number;
 
-  /** Opsional; default dari DEFAULT_LINE_CODE. Dua karakter huruf besar/angka. */
+  /**
+   * ① Mesin yang dipakai (harus termasuk mesin pada setting material).
+   * Boleh dikosongkan bila material hanya punya satu mesin.
+   */
   @IsOptional()
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toUpperCase() : value,
-  )
-  @Matches(/^[0-9A-Z]{2}$/, {
-    message: 'lineCode harus 2 karakter huruf besar/angka (mis. 01)',
-  })
-  lineCode?: string;
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  machineId?: number;
 
-  /** Satu elemen = satu stiker; jumlah elemen = jumlah stiker yang dicetak. */
+  /** ④ Lot (batch produksi), 1 digit: 1 sampai 9. */
+  @Type(() => Number)
+  @IsInt({ message: 'Lot harus berupa angka bulat' })
+  @Min(1, { message: 'Lot minimal 1' })
+  @Max(9, { message: 'Lot maksimal 9 (1 digit)' })
+  lotBatch!: number;
+
+  /** ⑥ Winder Roll (roll besar): 1 sampai 999. Input 1 menjadi 001, 11 menjadi 011. */
+  @Type(() => Number)
+  @IsInt({ message: 'Winder harus berupa angka bulat' })
+  @Min(1, { message: 'Winder minimal 1' })
+  @Max(999, { message: 'Winder maksimal 999 (3 digit)' })
+  winderNo!: number;
+
+  /** ⑦ Slitter, 1 digit: 1 sampai 9. */
+  @Type(() => Number)
+  @IsInt({ message: 'Slitter harus berupa angka bulat' })
+  @Min(1, { message: 'Slitter minimal 1' })
+  @Max(9, { message: 'Slitter maksimal 9 (1 digit)' })
+  slitterNo!: number;
+
+  /**
+   * Satu elemen = satu stiker (satu roll kecil dalam bundle). Jumlah elemen harus sesuai
+   * setting material: roll per bundle ± toleransi (dicek di service).
+   */
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_STICKERS_PER_BATCH)

@@ -6,6 +6,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 import { MaterialItem } from '../../material-item/entities/material-item.entity';
@@ -20,19 +21,54 @@ const decimalToNumber = {
 /**
  * Satu baris = satu stiker/roll. Data material item dan PIC disimpan sebagai SNAPSHOT
  * saat cetak, sehingga perubahan master tidak mengubah riwayat label yang sudah tercetak.
+ *
+ * Lot No. hanya unik dalam satu Material Code: material berbeda boleh punya Lot No. yang sama.
  */
 @Entity('stickers')
+@Unique(['materialCode', 'lotNo'])
 @Index(['materialItemId', 'createdAt'])
 export class Sticker {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  /** Lot No. unik, mis. 261125-01-0001. */
-  @Column({ type: 'varchar', length: 30, unique: true })
+  /** Lot No., mis. 215101-01001-101. Unik per Material Code (bukan unik global). */
+  @Index()
+  @Column({ type: 'varchar', length: 30 })
   lotNo!: string;
 
-  @Column({ type: 'varchar', length: 10 })
-  lineCode!: string;
+  /**
+   * Penanda satu kali cetak (satu bundle): semua stiker hasil satu createBatch berbagi batchId.
+   * Null = stiker lama (sebelum ada pengelompokan), tampil sebagai stiker tunggal.
+   */
+  @Index()
+  @Column({ type: 'varchar', length: 36, nullable: true })
+  batchId!: string | null;
+
+  /* --- Komponen Lot No. (null = stiker format lama, sebelum setting No. Lot) --- */
+
+  /** Mesin yang dipilih operator (tanpa FK agar riwayat tetap utuh). */
+  @Column({ type: 'int', nullable: true })
+  machineId!: number | null;
+
+  /** Snapshot Kode Mesin untuk tampilan (mis. MC-001). */
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  machineCode!: string | null;
+
+  /** ④ Lot (batch produksi), 1 digit. */
+  @Column({ type: 'int', nullable: true })
+  lotBatch!: number | null;
+
+  /** ⑥ Winder Roll (roll besar), 1 sampai 999. */
+  @Column({ type: 'int', nullable: true })
+  winderNo!: number | null;
+
+  /** ⑦ Slitter, 1 digit. */
+  @Column({ type: 'int', nullable: true })
+  slitterNo!: number | null;
+
+  /** ⑧ Width (roll kecil hasil potong), otomatis berurutan. */
+  @Column({ type: 'int', nullable: true })
+  widthNo!: number | null;
 
   /* --- Relasi ke master (item tidak pernah dihapus, hanya dinonaktifkan) --- */
   @Column({ type: 'int' })
@@ -52,10 +88,20 @@ export class Sticker {
   @Column({ type: 'varchar', length: 50 })
   spec!: string;
 
-  @Column({ type: 'decimal', precision: 8, scale: 2, transformer: decimalToNumber })
+  @Column({
+    type: 'decimal',
+    precision: 8,
+    scale: 2,
+    transformer: decimalToNumber,
+  })
   weight!: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalToNumber })
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    transformer: decimalToNumber,
+  })
   length!: number;
 
   @Column({ type: 'varchar', length: 20 })

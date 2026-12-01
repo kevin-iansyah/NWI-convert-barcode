@@ -22,13 +22,53 @@
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- ===== Kiri: isian ===== -->
             <div class="space-y-4 min-w-0">
+              <!-- No. Lot: mesin, lot, winder, slitter (tahun, bulan, tanggal, dan width otomatis) -->
+              <div class="space-y-3 rounded-2xl border border-slate-100 bg-slate-50/50 p-3 md:p-4">
+                <p class="text-[11px] font-black uppercase tracking-wider text-slate-500">No. Lot</p>
+
+                <ui-alert v-if="!lotSettingReady" variant="amber" :icon="Info">
+                  <template #description>Setting No. Lot material ini belum lengkap (mesin aktif dengan kode lot dan jumlah roll per bundle). Lengkapi di Master Material Item atau Master Mesin.</template>
+                </ui-alert>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <form-group label="Mesin">
+                    <div v-if="machineOptions.length === 1" class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700">{{ machineOptions[0]?.label }}</div>
+                    <ui-select v-else v-model="machineKey" :options="machineOptions" />
+                  </form-group>
+                  <form-group label="Lot (batch produksi)">
+                    <ui-input v-model="lotInput" type="text" inputmode="numeric" placeholder="1 - 9" />
+                  </form-group>
+                  <form-group label="Winder Roll">
+                    <ui-input v-model="winderInput" type="text" inputmode="numeric" placeholder="001 - 999" />
+                  </form-group>
+                  <form-group label="Slitter">
+                    <ui-input v-model="slitterInput" type="text" inputmode="numeric" placeholder="1 - 9" />
+                  </form-group>
+                </div>
+
+                <p class="text-[11px] text-slate-400 font-semibold">
+                  Lot No.: <span class="font-mono font-bold text-slate-600">{{ lotKeyPreview ? `${lotKeyPreview}XX` : "-" }}</span>
+                  &bull; XX = nomor width otomatis (01, 02, ...), lanjut dari cetakan sebelumnya bila Mesin, Lot, Winder, dan Slitter sama.
+                </p>
+
+                <!-- Saran dari cetakan terakhir material ini -->
+                <div v-if="lastSticker && lastSticker.winderNo !== null" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2 text-[11px] font-semibold text-slate-600">
+                  <span>
+                    Cetakan terakhir: <span class="font-mono font-bold text-slate-700">{{ lastSticker.lotNo }}</span> &bull; {{ formatWhen(lastSticker.createdAt) }}
+                  </span>
+                  <button type="button" class="font-bold text-brand-navy hover:underline" @click="applyLast">Pakai isian ini</button>
+                  <button v-if="nextWinderText" type="button" class="font-bold text-brand-navy hover:underline" @click="useNextWinder">Winder berikutnya ({{ nextWinderText }})</button>
+                </div>
+              </div>
+
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <form-group label="Jumlah Stiker">
                   <div class="flex items-center gap-2">
-                    <ui-button type="button" variant="slate" tone="solid" :icon="Minus" icon-only :disabled="count <= 1" @click="setCount(count - 1)"> </ui-button>
-                    <ui-input v-model="countInput" type="number" min="1" :max="MAX_COUNT" />
-                    <ui-button type="button" variant="slate" tone="solid" :icon="Plus" icon-only :disabled="count >= MAX_COUNT" @click="setCount(count + 1)"> </ui-button>
+                    <ui-button type="button" variant="slate" tone="solid" :icon="Minus" icon-only :disabled="count <= minCount" @click="setCount(count - 1)"> </ui-button>
+                    <ui-input v-model="countInput" type="number" :min="minCount" :max="maxCount" :disabled="minCount === maxCount" />
+                    <ui-button type="button" variant="slate" tone="solid" :icon="Plus" icon-only :disabled="count >= maxCount" @click="setCount(count + 1)"> </ui-button>
                   </div>
+                  <p class="mt-1.5 text-[11px] text-slate-400 font-semibold">{{ countHint }}</p>
                 </form-group>
 
                 <form-group label="PIC (satu untuk semua stiker)">
@@ -90,7 +130,7 @@
                   Pastikan kertas label terpasang: <strong>{{ item.paperColorName }}</strong>
                 </span>
               </div>
-              <p class="text-[11px] text-slate-400 font-semibold">Lot No. dibuat otomatis oleh sistem saat dicetak, jadi di preview masih "(otomatis)".</p>
+              <p class="text-[11px] text-slate-400 font-semibold">Nomor width (XX) ditentukan sistem saat dicetak, jadi di preview masih "XX". Lot No. final ada pada stiker yang tercetak.</p>
             </div>
           </div>
 
@@ -121,7 +161,8 @@ import { X, Printer, Minus, Plus, ChevronLeft, ChevronRight, Loader2, Info } fro
 import { useApi } from "~/composable/useApi";
 import { useLabelConfig } from "~/composable/useLabelConfig";
 import { errorMessage } from "~/composable/useErrorMessage";
-import type { MaterialItemRow, PicOption, StickerRow, StickerView } from "~/types/labelTypes";
+import { buildLotKey, toDateParts } from "~/composable/useLotNumber";
+import type { MaterialItemRow, Paginated, PicOption, StickerRow, StickerView } from "~/types/labelTypes";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -134,8 +175,7 @@ const emit = defineEmits<{
   (e: "created", stickers: StickerRow[]): void;
 }>();
 
-/** Batas atas per cetak (samakan dengan MAX_STICKERS_PER_BATCH di backend) dan batas konfirmasi. */
-const MAX_COUNT = 50;
+/** Batas jumlah stiker yang memerlukan konfirmasi. Rentang jumlah sendiri mengikuti setting material (roll per bundle ± toleransi). */
 const CONFIRM_ABOVE = 10;
 const LAST_PIC_KEY = "label_last_pic";
 
@@ -160,15 +200,116 @@ const previewIndex = ref(0);
 const needsConfirm = ref(false);
 const submitting = ref(false);
 
+/* ---------- Setting No. Lot (dari master material) ---------- */
+
+/** Jumlah roll per bundle ± toleransi menentukan jumlah stiker yang boleh dicetak. */
+const defaultCount = computed(() => props.item.rollsPerBundle ?? 1);
+const minCount = computed(() => Math.max(1, defaultCount.value - (props.item.rollsPerBundleTolerance ?? 0)));
+const maxCount = computed(() => defaultCount.value + (props.item.rollsPerBundleTolerance ?? 0));
+const countHint = computed(() => {
+  const tol = props.item.rollsPerBundleTolerance ?? 0;
+  if (props.item.rollsPerBundle == null) return "Jumlah roll per bundle belum disetting.";
+  return tol > 0 ? `Setting: ${defaultCount.value} ± ${tol} roll per bundle (${minCount.value} - ${maxCount.value} stiker).` : `Setting: ${defaultCount.value} roll per bundle (jumlah tetap).`;
+});
+
+/** Hanya mesin aktif yang punya Kode Lot yang bisa dipakai; urutan pertama menjadi default. */
+const machineOptions = computed(() => (props.item.machines ?? []).filter((m) => m.isActive && m.lotCode).map((m) => ({ label: `${m.machineCode} (Lot ${m.lotCode})`, value: String(m.id) })));
+
+const lotSettingReady = computed(() => props.item.rollsPerBundle != null && machineOptions.value.length > 0);
+
+const machineKey = ref("");
+const lotInput = ref("");
+const winderInput = ref("");
+const slitterInput = ref("");
+
+/** Satu digit 1-9 (digit terakhir yang diketik menggantikan isi sebelumnya; 0 dan huruf diabaikan). */
+const normalizeDigit = (v: string) => {
+  const d = v.replace(/\D/g, "").slice(-1);
+  return d === "0" ? "" : d;
+};
+
+/** Winder 1-999 tampil 3 digit: ketik 1 jadi 001, lalu ketik 1 lagi jadi 011. Kosong bila 0. */
+const normalizeWinder = (v: string) => {
+  const digits = v.replace(/\D/g, "");
+  const n = digits ? Math.min(999, Number(digits)) : 0;
+  return n > 0 ? String(n).padStart(3, "0") : "";
+};
+
+watch(lotInput, (v) => {
+  const next = normalizeDigit(v);
+  if (next !== v) lotInput.value = next;
+});
+watch(slitterInput, (v) => {
+  const next = normalizeDigit(v);
+  if (next !== v) slitterInput.value = next;
+});
+watch(winderInput, (v) => {
+  const next = normalizeWinder(v);
+  if (next !== v) winderInput.value = next;
+});
+
+const selectedMachine = computed(() => (props.item.machines ?? []).find((m) => String(m.id) === machineKey.value) || null);
+
+/** Lot No. tanpa width untuk preview; null bila isian belum lengkap. */
+const lotKeyPreview = computed(() => {
+  const lotCode = selectedMachine.value?.lotCode;
+  if (!lotCode || !lotInput.value || !winderInput.value || !slitterInput.value) return null;
+  return buildLotKey({ machineLotCode: lotCode, lotBatch: Number(lotInput.value), winderNo: Number(winderInput.value), slitterNo: Number(slitterInput.value) }, toDateParts());
+});
+
+/* ---------- Saran dari cetakan terakhir ---------- */
+
+/** Stiker terakhir untuk material ini (dari server, jadi berlaku lintas PC); null bila belum ada atau format lama. */
+const lastSticker = ref<StickerRow | null>(null);
+
+const formatWhen = (iso: string) => new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
+
+/** Isi mesin, lot, winder, dan slitter dari stiker terakhir (mesin hanya bila masih tersedia). */
+const applyLast = () => {
+  const last = lastSticker.value;
+  if (!last || last.lotBatch === null || last.winderNo === null || last.slitterNo === null) return;
+  if (last.machineId !== null && machineOptions.value.some((m) => m.value === String(last.machineId))) {
+    machineKey.value = String(last.machineId);
+  }
+  lotInput.value = String(last.lotBatch);
+  winderInput.value = String(last.winderNo);
+  slitterInput.value = String(last.slitterNo);
+};
+
+/** Winder setelah winder terakhir (mis. 001 -> "002"); kosong bila sudah 999. */
+const nextWinderText = computed(() => {
+  const n = lastSticker.value?.winderNo;
+  return n != null && n < 999 ? String(n + 1).padStart(3, "0") : "";
+});
+
+/** Pakai isian terakhir tetapi geser ke winder berikutnya (roll besar baru, width mulai lagi dari 01). */
+const useNextWinder = () => {
+  applyLast();
+  const n = lastSticker.value?.winderNo;
+  if (n != null && n < 999) winderInput.value = String(n + 1);
+};
+
+/** Ambil stiker terakhir dan isi otomatis. Hanya mengisi bila operator belum mengetik apa pun; gagal pun tidak masalah (hanya saran). */
+const loadLastSticker = async () => {
+  lastSticker.value = null;
+  try {
+    const res = await api<Paginated<StickerRow>>("/sticker", { query: { materialItemId: props.item.id, page: 1, limit: 1 } });
+    lastSticker.value = res.data[0] ?? null;
+    if (!lotInput.value && !winderInput.value && !slitterInput.value) applyLast();
+  } catch {
+    // abaikan: saran bersifat opsional
+  }
+};
+
 /** Kosong atau bilangan bulat >= 0. */
 const isValid = (v: number | string) => v === "" || (Number.isInteger(Number(v)) && Number(v) >= 0);
 const toNum = (v: number | string) => (v === "" ? null : Number(v));
 
-const canSubmit = computed(() => picId.value !== null && rows.value.every((r) => isValid(r.hole) && isValid(r.addition)));
+const canSubmit = computed(() => lotSettingReady.value && lotKeyPreview.value !== null && picId.value !== null && count.value >= minCount.value && count.value <= maxCount.value && rows.value.every((r) => isValid(r.hole) && isValid(r.addition)));
 
-/** Ubah jumlah stiker; baris isian ditambah/dipotong tanpa menghapus yang sudah diisi. */
+/** Ubah jumlah stiker (dibatasi roll per bundle ± toleransi); baris isian ditambah/dipotong tanpa menghapus yang sudah diisi. */
 const setCount = (n: number) => {
-  const next = Math.min(MAX_COUNT, Math.max(1, Math.floor(n) || 1));
+  const next = Math.min(maxCount.value, Math.max(minCount.value, Math.floor(n) || minCount.value));
   while (rows.value.length < next) rows.value.push({ hole: "", addition: "" });
   rows.value.length = next;
   count.value = next;
@@ -205,7 +346,7 @@ const selectedPic = computed(() => pics.value.find((p) => p.id === picId.value) 
 const previewSticker = computed<StickerView>(() => {
   const row = rows.value[previewIndex.value] || { hole: "", addition: "" };
   return {
-    lotNo: "(otomatis)",
+    lotNo: lotKeyPreview.value ? `${lotKeyPreview.value}XX` : "(isi No. Lot)",
     materialCode: props.item.materialCode,
     productName: props.item.productName,
     spec: props.item.spec,
@@ -239,14 +380,20 @@ watch(
   () => props.modelValue,
   async (open) => {
     if (!open) return;
-    rows.value = [{ hole: "", addition: "" }];
-    count.value = 1;
-    countInput.value = 1;
+    // Jumlah stiker awal = roll per bundle; mesin default = opsi pertama (langsung terpilih bila hanya satu)
+    const initial = Math.min(maxCount.value, Math.max(minCount.value, defaultCount.value));
+    rows.value = Array.from({ length: initial }, () => ({ hole: "", addition: "" }));
+    count.value = initial;
+    countInput.value = initial;
     previewIndex.value = 0;
     needsConfirm.value = false;
     picId.value = null;
+    machineKey.value = machineOptions.value[0]?.value ?? "";
+    lotInput.value = "";
+    winderInput.value = "";
+    slitterInput.value = "";
 
-    await loadPics();
+    await Promise.all([loadPics(), loadLastSticker()]);
     const last = Number(localStorage.getItem(LAST_PIC_KEY));
     if (last && pics.value.some((p) => p.id === last)) picId.value = last;
   },
@@ -266,6 +413,10 @@ const onSubmit = async () => {
       body: {
         materialItemId: props.item.id,
         picId: picId.value,
+        machineId: selectedMachine.value?.id,
+        lotBatch: Number(lotInput.value),
+        winderNo: Number(winderInput.value),
+        slitterNo: Number(slitterInput.value),
         items: rows.value.map((r) => ({ hole: toNum(r.hole), addition: toNum(r.addition) })),
       },
     });

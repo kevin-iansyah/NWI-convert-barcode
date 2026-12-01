@@ -3,10 +3,10 @@
     <!-- Header -->
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-20">
       <div class="space-y-2 min-w-0">
-        <NuxtLink to="/label" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-brand-navy transition-colors">
+        <!-- <NuxtLink to="/label" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-brand-navy transition-colors">
           <ArrowLeft class="w-3.5 h-3.5" />
           Kembali ke daftar material item
-        </NuxtLink>
+        </NuxtLink> -->
         <page-header :title="item ? item.materialCode : 'Detail Material Item'" :subtitle="item ? `${item.productName} • ${item.spec}` : 'Memuat data...'" />
       </div>
 
@@ -19,8 +19,8 @@
 
       <div v-else-if="item" class="grid grid-cols-2 md:grid-cols-5 gap-4">
         <div v-for="info in itemInfo" :key="info.label" class="bg-white rounded-2xl px-4 py-3 border border-white/60">
-          <p class="text-[10px] font-black text-slate-400 tracking-widest uppercase">{{ info.label }}</p>
-          <p class="mt-1 text-sm font-black text-slate-800 truncate">{{ info.value }}</p>
+          <p class="text-[10px] font-bold text-slate-400 tracking-widest uppercase">{{ info.label }}</p>
+          <p class="mt-1 text-sm font-bold text-slate-700 truncate">{{ info.value }}</p>
         </div>
 
         <div class="col-span-2 md:col-span-5 flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs font-semibold text-amber-800">
@@ -34,9 +34,9 @@
 
       <!-- Daftar stiker -->
       <div v-if="item" class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm w-full min-w-0 overflow-hidden">
-        <loading-panel-table v-if="listLoading && stickers.length === 0" message="Memuat daftar stiker..." />
+        <loading-panel-table v-if="listLoading && bundles.length === 0" message="Memuat daftar stiker..." />
 
-        <empty-state-table v-else-if="stickers.length === 0" :icon="Tag" message="Belum ada stiker yang cocok." description='Gunakan tombol "Buat Stiker" untuk membuat stiker baru.' />
+        <empty-state-table v-else-if="bundles.length === 0" :icon="Tag" message="Belum ada stiker yang cocok." description='Gunakan tombol "Buat Stiker" untuk membuat stiker baru.' />
 
         <div v-else>
           <!-- Filter daftar stiker -->
@@ -62,34 +62,50 @@
                   <th class="px-3 md:px-5 py-3 md:py-4 text-center w-72">Aksi Kontrol</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-50 text-slate-600">
-                <tr v-for="(s, idx) in stickers" :key="s.id" class="bg-white hover:bg-slate-50/50 transition-colors" :class="{ 'opacity-60': s.status === 'VOID' }">
-                  <td class="px-3 md:px-5 py-3 md:py-4 font-semibold text-slate-400">{{ (page - 1) * pageSize + idx + 1 }}</td>
-                  <td class="px-3 md:px-5 py-3 md:py-4 font-bold text-slate-800 font-mono" :class="{ 'line-through': s.status === 'VOID' }">{{ s.lotNo }}</td>
-                  <td class="px-3 md:px-5 py-3 md:py-4 font-medium">{{ s.picName }}</td>
-                  <td class="px-3 md:px-5 py-3 md:py-4 text-center tabular-nums">{{ s.hole ?? "-" }}</td>
-                  <td class="px-3 md:px-5 py-3 md:py-4 text-center tabular-nums">{{ s.addition ?? "-" }}</td>
-                  <td class="px-3 md:px-5 py-3 md:py-4 font-medium whitespace-nowrap">{{ formatDateTime(s.createdAt) }}</td>
-                  <td class="px-3 md:px-5 py-3 md:py-4 text-center tabular-nums">{{ s.printCount }}x</td>
-                  <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                    <ui-badge :variant="s.status === 'VOID' ? 'slate' : 'emerald'" tone="soft">{{ s.status === "VOID" ? "Void" : "Printed" }}</ui-badge>
-                  </td>
-                  <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                    <div class="flex items-center justify-center gap-2">
-                      <ui-button variant="brand-blue" tone="solid" @click="openPreview(s)">Preview</ui-button>
-                      <ui-button variant="blue" tone="solid" :disabled="s.status === 'VOID'" @click="openReason('reprint', s)">Cetak Ulang</ui-button>
-                      <ui-button variant="rose" tone="solid" :disabled="s.status === 'VOID'" @click="openReason('void', s)">Void</ui-button>
+              <tbody v-for="b in bundles" :key="b.key" class="divide-y divide-slate-50 text-slate-600">
+                <!-- Header bundle (satu kali cetak); stiker lama tanpa batchId tampil tanpa header -->
+                <tr v-if="b.batchId" class="bg-slate-50/80 cursor-pointer hover:bg-slate-100/70 transition-colors" @click="toggleBundle(b.key)">
+                  <td colspan="9" class="px-3 md:px-5 py-2.5">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                      <component :is="isCollapsed(b.key) ? ChevronRight : ChevronDown" class="w-4 h-4 text-slate-400 shrink-0" />
+                      <span class="font-mono font-bold text-slate-800">{{ lotRange(b) }}</span>
+                      <ui-badge variant="emerald" tone="soft">{{ b.count }} stiker</ui-badge>
+                      <ui-badge v-if="b.voidCount" variant="slate" tone="soft">{{ b.voidCount }} void</ui-badge>
+                      <span class="text-[11px] font-semibold text-slate-500">Mesin {{ b.machineCode ?? "-" }} &bull; Lot {{ b.lotBatch ?? "-" }} &bull; Winder {{ pad3(b.winderNo) }} &bull; Slitter {{ b.slitterNo ?? "-" }}</span>
+                      <span class="ml-auto whitespace-nowrap text-[11px] font-semibold text-slate-400">{{ b.picName }} &bull; {{ formatDateTime(b.createdAt) }}</span>
                     </div>
                   </td>
                 </tr>
+
+                <template v-if="!b.batchId || !isCollapsed(b.key)">
+                  <tr v-for="(s, idx) in b.stickers" :key="s.id" class="bg-white hover:bg-slate-50/50 transition-colors" :class="{ 'opacity-60': s.status === 'VOID' }">
+                    <td class="px-3 md:px-5 py-3 md:py-4 font-semibold text-slate-400">{{ idx + 1 }}</td>
+                    <td class="px-3 md:px-5 py-3 md:py-4 font-bold text-slate-800 font-mono" :class="{ 'line-through': s.status === 'VOID' }">{{ s.lotNo }}</td>
+                    <td class="px-3 md:px-5 py-3 md:py-4 font-medium">{{ s.picName }}</td>
+                    <td class="px-3 md:px-5 py-3 md:py-4 text-center tabular-nums">{{ s.hole ?? "-" }}</td>
+                    <td class="px-3 md:px-5 py-3 md:py-4 text-center tabular-nums">{{ s.addition ?? "-" }}</td>
+                    <td class="px-3 md:px-5 py-3 md:py-4 font-medium whitespace-nowrap">{{ formatDateTime(s.createdAt) }}</td>
+                    <td class="px-3 md:px-5 py-3 md:py-4 text-center tabular-nums">{{ s.printCount }}x</td>
+                    <td class="px-3 md:px-5 py-3 md:py-4 text-center">
+                      <ui-badge :variant="s.status === 'VOID' ? 'slate' : 'emerald'" tone="soft">{{ s.status === "VOID" ? "Void" : "Printed" }}</ui-badge>
+                    </td>
+                    <td class="px-3 md:px-5 py-3 md:py-4 text-center">
+                      <div class="flex items-center justify-center gap-2">
+                        <ui-button variant="brand-blue" tone="solid" @click="openPreview(s)">Preview</ui-button>
+                        <ui-button variant="blue" tone="solid" :disabled="s.status === 'VOID'" @click="openReason('reprint', s)">Cetak Ulang</ui-button>
+                        <ui-button variant="rose" tone="solid" :disabled="s.status === 'VOID'" @click="openReason('void', s)">Void</ui-button>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
               </tbody>
             </table>
           </div>
         </div>
 
         <!-- Paginasi -->
-        <div v-if="stickers.length > 0" class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 px-4 md:px-5 py-3">
-          <p class="text-xs font-semibold text-slate-500">Halaman {{ page }} dari {{ totalPages }} &bull; {{ total }} stiker</p>
+        <div v-if="bundles.length > 0" class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 px-4 md:px-5 py-3">
+          <p class="text-xs font-semibold text-slate-500">Halaman {{ page }} dari {{ totalPages }} &bull; {{ total }} bundle</p>
           <div class="flex items-center gap-2">
             <ui-button variant="slate" tone="soft" :icon="ChevronLeft" :disabled="page <= 1 || listLoading" @click="page--">Sebelumnya</ui-button>
             <ui-button variant="slate" tone="soft" :disabled="page >= totalPages || listLoading" @click="page++">Berikutnya</ui-button>
@@ -111,12 +127,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { toast } from "vue-sonner";
-import { ArrowLeft, Printer, Search, Tag, ChevronLeft, Eye } from "@lucide/vue";
+import { ArrowLeft, Printer, Search, Tag, ChevronLeft, ChevronRight, ChevronDown, Eye } from "@lucide/vue";
 import { useApi } from "~/composable/useApi";
 import { usePagination } from "~/composable/usePagination";
 import { useLabelConfig } from "~/composable/useLabelConfig";
 import { errorMessage } from "~/composable/useErrorMessage";
-import type { MaterialItemRow, Paginated, StickerRow, StickerView } from "~/types/labelTypes";
+import type { MaterialItemRow, Paginated, StickerBundle, StickerRow, StickerView } from "~/types/labelTypes";
 
 useHead({ title: "Detail Material Item" });
 
@@ -129,7 +145,7 @@ const item = ref<MaterialItemRow | null>(null);
 const itemLoading = ref(false);
 
 /* ---------- Daftar stiker (berhalaman + filter) ---------- */
-const stickers = ref<StickerRow[]>([]);
+const bundles = ref<StickerBundle[]>([]);
 const listLoading = ref(false);
 const { page, pageSize, total, totalPages, applyMeta, reset } = usePagination(20);
 
@@ -173,7 +189,7 @@ const fetchItem = async () => {
 const fetchStickers = async () => {
   listLoading.value = true;
   try {
-    const res = await api<Paginated<StickerRow>>("/sticker", {
+    const res = await api<Paginated<StickerBundle>>("/sticker/bundles", {
       query: {
         materialItemId: itemId.value,
         page: page.value,
@@ -184,7 +200,7 @@ const fetchStickers = async () => {
         dateTo: dateTo.value || undefined,
       },
     });
-    stickers.value = res.data;
+    bundles.value = res.data;
     applyMeta(res.meta);
   } catch (err: any) {
     console.error("Gagal memuat daftar stiker:", err);
@@ -214,6 +230,24 @@ onMounted(async () => {
   if (item.value) await fetchStickers();
 });
 onBeforeUnmount(() => clearTimeout(searchTimer));
+
+/* ---------- Bundle: lipat/buka & ringkasan ---------- */
+const collapsedKeys = ref(new Set<string>());
+const isCollapsed = (key: string) => collapsedKeys.value.has(key);
+const toggleBundle = (key: string) => {
+  if (collapsedKeys.value.has(key)) collapsedKeys.value.delete(key);
+  else collapsedKeys.value.add(key);
+};
+
+/** Rentang Lot No. satu bundle, mis. "216121-01001-101 s.d. 104" (3 digit terakhir = slitter + width). */
+const lotRange = (b: StickerBundle) => {
+  const first = b.stickers[0];
+  const last = b.stickers[b.stickers.length - 1];
+  if (!first) return "";
+  return last && last !== first ? `${first.lotNo} s.d. ${last.lotNo.slice(-3)}` : first.lotNo;
+};
+
+const pad3 = (n: number | null) => (n == null ? "-" : String(n).padStart(3, "0"));
 
 /* ---------- Cetak lewat dialog print browser ---------- */
 const printQueue = ref<StickerView[]>([]);

@@ -1,23 +1,27 @@
 import { Column, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 /**
- * Penghitung urutan Lot No. per (tanggal, lini). Barisnya dikunci (pessimistic lock)
- * saat mengambil nomor, sehingga tidak ada nomor ganda walau dua PC mencetak bersamaan.
+ * Penghitung nomor width (⑧) per (Material Code, lot key). Lot key = Lot No. tanpa width,
+ * mis. "215101-01001-1". Barisnya dikunci (pessimistic lock) saat mengambil nomor, sehingga
+ * tidak ada nomor ganda walau dua PC mencetak bersamaan, dan bundle berikutnya dengan lot key
+ * yang sama otomatis melanjutkan nomor width sebelumnya.
+ *
+ * Tabel baru (lot_width_counters) menggantikan lot_counters format lama (tanggal + lini).
  */
-@Entity('lot_counters')
-@Unique(['dateKey', 'lineCode'])
+@Entity('lot_width_counters')
+@Unique(['materialCode', 'lotKey'])
 export class LotCounter {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  /** Tanggal YYMMDD (zona waktu pabrik). */
-  @Column({ type: 'varchar', length: 6 })
-  dateKey!: string;
+  @Column({ type: 'varchar', length: 50 })
+  materialCode!: string;
 
-  @Column({ type: 'varchar', length: 10 })
-  lineCode!: string;
+  /** Lot No. tanpa 2 digit width terakhir, mis. 215101-01001-1. */
+  @Column({ type: 'varchar', length: 20 })
+  lotKey!: string;
 
-  /** Urutan terakhir yang sudah dipakai hari itu untuk lini ini. */
+  /** Nomor width terakhir yang sudah dipakai (0 = belum ada). */
   @Column({ type: 'int', default: 0 })
-  lastSeq!: number;
+  lastWidth!: number;
 }

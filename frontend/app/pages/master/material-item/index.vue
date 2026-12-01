@@ -37,6 +37,8 @@
                 <th class="px-3 md:px-5 py-3 md:py-4 text-left">Spec</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Berat (kg)</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Panjang (m)</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-left">Mesin</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-center whitespace-nowrap">Roll / Bundle</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center">Kertas</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center">Status</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center w-52">Aksi Kontrol</th>
@@ -50,6 +52,19 @@
                 <td class="px-3 md:px-5 py-3 md:py-4 font-medium">{{ it.spec }}</td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-right font-medium tabular-nums">{{ formatNumber(it.weight) }}</td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-right font-medium tabular-nums">{{ formatNumber(it.length) }}</td>
+                <td class="px-3 md:px-5 py-3 md:py-4">
+                  <div v-if="it.machines?.length" class="flex flex-wrap gap-1">
+                    <ui-badge v-for="m in it.machines" :key="m.id" :variant="m.isActive ? 'blue' : 'slate'" tone="soft">{{ m.machineCode }}</ui-badge>
+                  </div>
+                  <span v-else class="text-slate-400">-</span>
+                </td>
+                <td class="px-3 md:px-5 py-3 md:py-4 text-center font-medium tabular-nums whitespace-nowrap">
+                  <template v-if="it.rollsPerBundle != null">
+                    {{ it.rollsPerBundle }}
+                    <span v-if="it.rollsPerBundleTolerance" class="text-slate-400">&plusmn; {{ it.rollsPerBundleTolerance }}</span>
+                  </template>
+                  <span v-else class="text-slate-400">-</span>
+                </td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-center">
                   <div class="inline-flex items-center gap-2">
                     <span class="w-4 h-4 rounded-full border border-slate-300 shrink-0" :style="{ backgroundColor: it.paperColor }"></span>
@@ -79,7 +94,7 @@
       <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0" leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0">
         <div v-if="isModalOpen" class="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm" @click.self="closeModal">
           <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 scale-95" leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0 scale-95">
-            <div v-if="isModalOpen" class="bg-white rounded-3xl p-4 md:p-6 max-w-lg w-full shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div v-if="isModalOpen" class="bg-white rounded-3xl p-4 md:p-6 max-w-2xl w-full shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
               <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
                 <div class="flex items-center gap-3 min-w-0">
                   <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-blue to-blue-600 flex items-center justify-center text-white shrink-0">
@@ -102,13 +117,15 @@
                   <ui-input v-model="form.materialCode" type="text" required placeholder="Contoh: 360374400" />
                 </form-group>
 
-                <form-group label="Product Name">
-                  <ui-input v-model="form.productName" type="text" required placeholder="Contoh: KNI-II-23" />
-                </form-group>
+                <div class="grid grid-cols-2 gap-3">
+                  <form-group label="Product Name">
+                    <ui-input v-model="form.productName" type="text" required placeholder="Contoh: KNI-II-23" />
+                  </form-group>
 
-                <form-group label="Spec">
-                  <ui-input v-model="form.spec" type="text" required placeholder="Contoh: 80/mm" />
-                </form-group>
+                  <form-group label="Spec">
+                    <ui-input v-model="form.spec" type="text" required placeholder="Contoh: 80/mm" />
+                  </form-group>
+                </div>
 
                 <div class="grid grid-cols-2 gap-3">
                   <form-group label="Berat Standar (kg)">
@@ -117,6 +134,39 @@
                   <form-group label="Panjang Standar (m)">
                     <ui-input v-model="form.length" type="number" required placeholder="Contoh: 3500" />
                   </form-group>
+                </div>
+
+                <!-- Setting No. Lot -->
+                <div class="space-y-4">
+                  <p class="text-[11px] font-black uppercase tracking-wider text-slate-600 mt-8">Setting No. Lot</p>
+
+                  <form-group label="Mesin yang Digunakan">
+                    <div v-if="machineList.length === 0" class="text-[11px] font-semibold text-slate-400">Belum ada mesin terdaftar. Tambahkan di Master Mesin terlebih dahulu.</div>
+                    <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label
+                        v-for="m in machineList"
+                        :key="m.id"
+                        class="flex items-center gap-2 rounded-xl border text-brand-blue-900 px-3 py-2.5 text-xs font-semibold transition-colors"
+                        :class="[form.machineIds.includes(m.id) ? ' bg-slate-50 border-brand-blue-500 ring-2 ring-brand-blue-100' : ' bg-brand-blue-50/40 ', !m.isActive && !form.machineIds.includes(m.id) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-slate-300']"
+                      >
+                        <input v-model="form.machineIds" type="checkbox" :value="m.id" :disabled="!m.isActive && !form.machineIds.includes(m.id)" class="h-4 w-4 rounded border-slate-300" />
+                        <span class="font-mono">{{ m.machineCode }}</span>
+                        <!-- <span class="text-slate-400">Lot {{ m.lotCode ?? "-" }}</span> -->
+                        <span v-if="!m.isActive" class="ml-auto text-[10px] text-rose-500">nonaktif</span>
+                      </label>
+                    </div>
+                    <p class="mt-1.5 text-[11px] text-slate-400 font-semibold">Pilih satu atau lebih mesin. Terpilih: {{ form.machineIds.length }}</p>
+                  </form-group>
+
+                  <div class="grid grid-cols-2 gap-3">
+                    <form-group label="Jumlah Roll per Bundle">
+                      <ui-input v-model="form.rollsPerBundle" type="number" required placeholder="Contoh: 4" />
+                    </form-group>
+                    <form-group label="Toleransi (±)">
+                      <ui-input v-model="form.rollsPerBundleTolerance" type="number" required placeholder="Contoh: 1 (0 = pas)" />
+                    </form-group>
+                  </div>
+                  <p class="text-[11px] text-slate-400 font-semibold">Jumlah roll kecil dari satu roll besar. Rentang diterima: {{ bundleRangeText }}</p>
                 </div>
 
                 <form-group label="Warna Kertas Label">
@@ -199,9 +249,21 @@ interface MaterialItemPayload {
   length: number;
   paperColor: string; // hex #RRGGBB
   paperColorName: string;
+  machines: MachineOption[];
+  rollsPerBundle: number | null; // null = data lama yang belum dilengkapi
+  rollsPerBundleTolerance: number;
   isActive: boolean;
 }
 
+interface MachineOption {
+  id: number;
+  machineCode: string;
+  lotCode: string | null;
+  isActive: boolean;
+}
+
+// Daftar mesin untuk pilihan di form (termasuk nonaktif agar mesin lama yang sudah terpasang tetap terlihat)
+const machineList = ref<MachineOption[]>([]);
 const itemList = ref<MaterialItemPayload[]>([]);
 const loading = ref(false);
 const togglingId = ref<number | null>(null);
@@ -224,8 +286,19 @@ const emptyForm = () => ({
   length: "" as string | number,
   paperColor: "#F6D35B",
   paperColorName: "Kuning",
+  machineIds: [] as number[],
+  rollsPerBundle: "" as string | number,
+  rollsPerBundleTolerance: 0 as string | number,
 });
 const form = ref(emptyForm());
+
+/** Rentang jumlah roll per bundle yang diterima, mis. "3 - 5 roll" atau "4 roll (pas)". */
+const bundleRangeText = computed(() => {
+  const rolls = Number(form.value.rollsPerBundle);
+  const tol = Number(form.value.rollsPerBundleTolerance) || 0;
+  if (!rolls) return "-";
+  return tol > 0 ? `${rolls - tol} - ${rolls + tol} roll` : `${rolls} roll (pas)`;
+});
 
 const isSubmitText = computed(() => {
   if (isSubmitting.value) return "Menyimpan...";
@@ -256,8 +329,24 @@ const filteredItems = computed(() => {
 });
 
 onMounted(async () => {
-  await fetchItems();
+  await Promise.all([fetchItems(), fetchMachines()]);
 });
+
+const fetchMachines = async () => {
+  try {
+    const res: any = await $fetch("/machine", {
+      baseURL: config.public.apiBaseUrl,
+      method: "GET",
+      headers: { Authorization: `Bearer ${tokenCookie.value}` },
+    });
+    machineList.value = res;
+  } catch (err: any) {
+    console.error("Gagal memuat daftar mesin:", err);
+    toast?.error("Gagal Memuat Data Mesin", {
+      description: err.data?.message || "Pilihan mesin untuk setting No. Lot tidak dapat dimuat.",
+    });
+  }
+};
 
 const fetchItems = async () => {
   loading.value = true;
@@ -296,6 +385,9 @@ const openEditModal = (item: MaterialItemPayload) => {
     length: item.length,
     paperColor: item.paperColor,
     paperColorName: item.paperColorName,
+    machineIds: (item.machines ?? []).map((m) => m.id),
+    rollsPerBundle: item.rollsPerBundle ?? "",
+    rollsPerBundleTolerance: item.rollsPerBundleTolerance ?? 0,
   };
   isModalOpen.value = true;
 };
@@ -305,6 +397,22 @@ const closeModal = () => {
 };
 
 const submitForm = async () => {
+  // Validasi setting No. Lot di sisi klien (backend tetap memvalidasi ulang)
+  const rolls = Number(form.value.rollsPerBundle);
+  const tolerance = Number(form.value.rollsPerBundleTolerance) || 0;
+  if (form.value.machineIds.length === 0) {
+    toast?.error("Mesin Belum Dipilih", { description: "Pilih minimal satu mesin yang digunakan untuk material ini." });
+    return;
+  }
+  if (!Number.isInteger(rolls) || rolls < 1) {
+    toast?.error("Jumlah Roll per Bundle Tidak Valid", { description: "Isi dengan bilangan bulat minimal 1." });
+    return;
+  }
+  if (!Number.isInteger(tolerance) || tolerance < 0 || tolerance >= rolls) {
+    toast?.error("Toleransi Tidak Valid", { description: "Toleransi harus bilangan bulat 0 atau lebih, dan lebih kecil dari jumlah roll per bundle." });
+    return;
+  }
+
   isSubmitting.value = true;
   try {
     const payload = {
@@ -315,6 +423,9 @@ const submitForm = async () => {
       length: Number(form.value.length),
       paperColor: form.value.paperColor.toUpperCase(),
       paperColorName: form.value.paperColorName.trim(),
+      machineIds: form.value.machineIds,
+      rollsPerBundle: rolls,
+      rollsPerBundleTolerance: tolerance,
     };
 
     if (isEditMode.value && selectedItemId.value) {

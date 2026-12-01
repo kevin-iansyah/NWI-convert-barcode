@@ -1,7 +1,17 @@
 /* ==========================================================================
- * PENOMORAN LOT: YYMMDD-LL-NNNN
- *   YYMMDD = tanggal (zona waktu pabrik), LL = kode lini, NNNN = urutan harian per lini.
- * Format masih sementara untuk demo; ubah di file ini saja bila aturan final berbeda.
+ * PENOMORAN LOT: MMYBB L-DDWWW-SXX  (contoh: 215101-01001-101)
+ *
+ *   ① MM  Mesin       2 digit  Master Mesin (Machine.lotCode)
+ *   ② Y   Tahun       1 digit  digit terakhir tahun (2025 -> 5), otomatis
+ *   ③ BB  Bulan       2 digit  otomatis
+ *   ④ L   Lot         1 digit  manual (batch produksi)
+ *   ⑤ DD  Tanggal     2 digit  otomatis
+ *   ⑥ WWW Winder Roll 3 digit  manual (roll besar), input 1 -> 001, 11 -> 011
+ *   ⑦ S   Slitter     1 digit  manual
+ *   ⑧ XX  Width       2 digit  otomatis, lanjut 01, 02, 03, ... (roll kecil hasil potong)
+ *
+ * "Lot key" = Lot No. tanpa ⑧ (mis. "215101-01001-1"). Selama lot key sama,
+ * nomor width melanjutkan dari cetakan sebelumnya.
  * ========================================================================== */
 
 /** Zona waktu pabrik; tanggal pada Lot No. mengikuti zona ini, bukan zona server. */
@@ -10,32 +20,54 @@ export const LABEL_TIMEZONE = 'Asia/Jakarta';
 /** Offset zona waktu di atas (Asia/Jakarta tidak memakai DST), dipakai untuk filter tanggal. */
 export const LABEL_TZ_OFFSET = '+07:00';
 
-/** Kode lini bawaan untuk demo; nanti bisa menjadi pilihan lini. */
-export const DEFAULT_LINE_CODE = '01';
+/** Jumlah digit nomor width (⑧) dan nilai terbesar yang masih muat (99). */
+export const WIDTH_DIGITS = 2;
+export const MAX_WIDTH_NO = 10 ** WIDTH_DIGITS - 1;
 
-/** Jumlah digit urutan (NNNN). */
-export const LOT_SEQ_DIGITS = 4;
+/** Bagian tanggal pada Lot No. menurut zona waktu pabrik. */
+export interface LotDateParts {
+  /** ② 1 digit terakhir tahun. */
+  year: string;
+  /** ③ 2 digit. */
+  month: string;
+  /** ⑤ 2 digit. */
+  day: string;
+}
 
-/** Urutan terbesar yang masih muat di format (9999). */
-export const MAX_LOT_SEQ = 10 ** LOT_SEQ_DIGITS - 1;
+/** Isian yang membentuk lot key (selain tanggal). */
+export interface LotKeyInput {
+  /** ① Kode 2 digit mesin (Machine.lotCode). */
+  machineLotCode: string;
+  /** ④ 1 sampai 9. */
+  lotBatch: number;
+  /** ⑥ 1 sampai 999. */
+  winderNo: number;
+  /** ⑦ 1 sampai 9. */
+  slitterNo: number;
+}
 
-/** Tanggal YYMMDD menurut zona waktu pabrik, mis. 2026-11-25 -> "261125". */
-export function toDateKey(date: Date = new Date()): string {
+/** Tahun (1 digit), bulan, dan tanggal menurut zona waktu pabrik, mis. 2026-11-25 -> 6, "11", "25". */
+export function toDateParts(date: Date = new Date()): LotDateParts {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: LABEL_TIMEZONE,
-    year: '2-digit',
+    year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(date);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('year')}${get('month')}${get('day')}`;
+  return { year: get('year').slice(-1), month: get('month'), day: get('day') };
 }
 
-/** Susun Lot No. dari tanggal, kode lini, dan urutan. */
-export function formatLotNo(
-  dateKey: string,
-  lineCode: string,
-  seq: number,
-): string {
-  return `${dateKey}-${lineCode}-${String(seq).padStart(LOT_SEQ_DIGITS, '0')}`;
+/** Susun lot key (Lot No. tanpa width), mis. "215101-01001-1". */
+export function buildLotKey(input: LotKeyInput, date: LotDateParts): string {
+  const winder = String(input.winderNo).padStart(3, '0');
+  return (
+    `${input.machineLotCode}${date.year}${date.month}${input.lotBatch}` +
+    `-${date.day}${winder}-${input.slitterNo}`
+  );
+}
+
+/** Susun Lot No. lengkap dari lot key dan nomor width, mis. ("215101-01001-1", 1) -> "215101-01001-101". */
+export function formatLotNo(lotKey: string, widthNo: number): string {
+  return `${lotKey}${String(widthNo).padStart(WIDTH_DIGITS, '0')}`;
 }

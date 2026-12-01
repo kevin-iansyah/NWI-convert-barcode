@@ -5,11 +5,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
+import {
+  DataSource,
+  EntityManager,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import {
   DEFAULT_PAGE_SIZE,
   toPaginated,
 } from 'src/common/pagination/pagination';
+import { Machine } from '../machine/entities/machine.entity';
 import { MaterialItem } from '../material-item/entities/material-item.entity';
 import { User } from '../user/entities/user.entity';
 import { UserRole } from '../user/entities/user-role.enum';
@@ -20,12 +27,18 @@ import { StickerAction, StickerStatus } from './entities/sticker-status.enum';
 import { CreateStickerBatchDto } from './dto/create-sticker-batch.dto';
 import { ListStickerQueryDto } from './dto/list-sticker-query.dto';
 import {
-  DEFAULT_LINE_CODE,
   LABEL_TZ_OFFSET,
-  MAX_LOT_SEQ,
+  MAX_WIDTH_NO,
+  buildLotKey,
   formatLotNo,
-  toDateKey,
+  toDateParts,
 } from './lot-number.util';
+
+/**
+ * Kunci pengelompokan bundle: batchId bila ada; stiker lama (batchId null) menjadi
+ * kelompok sendiri berisi satu stiker.
+ */
+const BUNDLE_KEY = "COALESCE(s.batchId, CONCAT('S', s.id))";
 
 @Injectable()
 export class StickerService {
@@ -40,20 +53,22 @@ export class StickerService {
   ) {}
 
   /* ==========================================================================
-   * CETAK BATCH
+   * CETAK BATCH (SATU BUNDLE)
    * ========================================================================== */
 
   /**
-   * Buat n stiker sekaligus (n = jumlah elemen items) dalam SATU transaksi:
-   * validasi material item dan PIC, ambil n Lot No. berurutan, lalu simpan.
-   * Jika ada yang gagal, semuanya dibatalkan, termasuk penghitung lot (tidak ada nomor bolong).
+   * Cetak satu bundle: buat n stiker (n = jumlah elemen items) dalam SATU transaksi.
+   * Validasi material item (aktif, setting No. Lot lengkap, n sesuai roll per bundle ± toleransi),
+   * mesin, dan PIC; ambil n nomor width berurutan; lalu simpan.
+   * Jika ada yang gagal, semuanya dibatalkan, termasuk penghitung width (tidak ada nomor bolong).
    */
   createBatch(dto: CreateStickerBatchDto): Promise<Sticker[]> {
-    const lineCode = dto.lineCode ?? DEFAULT_LINE_CODE;
+    const count = dto.items.length;
 
     return this.dataSource.transaction(async (manager) => {
       const item = await manager.findOne(MaterialItem, {
         where: { id: dto.materialItemId },
+        relations: { machines: true },
       });
       if (!item) {
         throw new NotFoundException(
@@ -66,21 +81,45 @@ export class StickerService {
         );
       }
 
+      this.assertBundleCount(item, count);
+      const { machine, lotCode } = this.pickMachine(item, dto.machineId);
+
       const pic = await manager.findOne(User, { where: { id: dto.picId } });
       if (!pic || pic.role !== UserRole.PIC) {
         throw new BadRequestException('PIC tidak valid');
       }
 
-      const lotNos = await this.allocateLotNos(
-        manager,
-        lineCode,
-        dto.items.length,
+      // Lot key = Lot No. tanpa width; width lanjut selama lot key (per material) sama
+      const lotKey = buildLotKey(
+        {
+          machineLotCode: lotCode,
+          lotBatch: dto.lotBatch,
+          winderNo: dto.winderNo,
+          slitterNo: dto.slitterNo,
+        },
+        toDateParts(),
       );
+      const firstWidth = await this.allocateWidths(
+        manager,
+        item.materialCode,
+        lotKey,
+        count,
+      );
+
+      // Semua stiker dalam satu cetak berbagi batchId (dipakai untuk pengelompokan per bundle)
+      const batchId = randomUUID();
 
       const stickers = dto.items.map((entry, i) =>
         manager.create(Sticker, {
-          lotNo: lotNos[i],
-          lineCode,
+          lotNo: formatLotNo(lotKey, firstWidth + i),
+          batchId,
+          // komponen Lot No.
+          machineId: machine.id,
+          machineCode: machine.machineCode,
+          lotBatch: dto.lotBatch,
+          winderNo: dto.winderNo,
+          slitterNo: dto.slitterNo,
+          widthNo: firstWidth + i,
           materialItemId: item.id,
           // snapshot material item
           materialCode: item.materialCode,
@@ -104,44 +143,101 @@ export class StickerService {
   }
 
   /**
-   * Ambil `count` nomor urut berikutnya untuk (tanggal hari ini, lini) dan kembalikan Lot No.-nya.
+   * Ambil `count` nomor width berikutnya untuk (Material Code, lot key) dan kembalikan nomor pertamanya.
    * Baris penghitung dikunci selama transaksi, jadi dua permintaan bersamaan tidak akan mendapat nomor sama.
    */
-  private async allocateLotNos(
+  private async allocateWidths(
     manager: EntityManager,
-    lineCode: string,
+    materialCode: string,
+    lotKey: string,
     count: number,
-  ): Promise<string[]> {
-    const dateKey = toDateKey();
-
+  ): Promise<number> {
     // Pastikan baris penghitung ada (aman bila dua transaksi pertama datang bersamaan)
     await manager
       .createQueryBuilder()
       .insert()
       .into(LotCounter)
-      .values({ dateKey, lineCode, lastSeq: 0 })
+      .values({ materialCode, lotKey, lastWidth: 0 })
       .orIgnore()
       .execute();
 
     const counter = await manager.findOneOrFail(LotCounter, {
-      where: { dateKey, lineCode },
+      where: { materialCode, lotKey },
       lock: { mode: 'pessimistic_write' },
     });
 
-    const start = counter.lastSeq + 1;
-    const end = counter.lastSeq + count;
-    if (end > MAX_LOT_SEQ) {
+    const start = counter.lastWidth + 1;
+    const end = counter.lastWidth + count;
+    if (end > MAX_WIDTH_NO) {
       throw new BadRequestException(
-        `Batas nomor lot harian lini ${lineCode} tercapai (maks ${MAX_LOT_SEQ})`,
+        `Nomor width untuk lot ${lotKey} hampir habis (terakhir terpakai ${counter.lastWidth}, maks ${MAX_WIDTH_NO}). ` +
+          'Gunakan nomor Winder atau Slitter lain.',
       );
     }
 
-    counter.lastSeq = end;
+    counter.lastWidth = end;
     await manager.save(counter);
+    return start;
+  }
 
-    return Array.from({ length: count }, (_, i) =>
-      formatLotNo(dateKey, lineCode, start + i),
-    );
+  /** Pastikan setting No. Lot material lengkap dan jumlah stiker sesuai roll per bundle ± toleransi. */
+  private assertBundleCount(item: MaterialItem, count: number) {
+    const rolls = item.rollsPerBundle;
+    if (rolls == null || !item.machines?.length) {
+      throw new BadRequestException(
+        `Setting No. Lot material ${item.materialCode} belum lengkap (mesin dan jumlah roll per bundle). Lengkapi di Master Material Item`,
+      );
+    }
+
+    const tolerance = item.rollsPerBundleTolerance ?? 0;
+    const min = rolls - tolerance;
+    const max = rolls + tolerance;
+    if (count < min || count > max) {
+      throw new BadRequestException(
+        tolerance > 0
+          ? `Jumlah roll per bundle ${item.materialCode} harus ${min}-${max} (setting ${rolls} ± ${tolerance}), diterima ${count}`
+          : `Jumlah roll per bundle ${item.materialCode} harus tepat ${rolls}, diterima ${count}`,
+      );
+    }
+  }
+
+  /**
+   * Tentukan mesin untuk Lot No. ①. Bila machineId kosong, hanya diterima kalau material
+   * punya satu mesin. Mesin harus termasuk setting material, aktif, dan punya Kode Lot.
+   */
+  private pickMachine(
+    item: MaterialItem,
+    machineId?: number,
+  ): { machine: Machine; lotCode: string } {
+    const machines = item.machines ?? [];
+    if (machineId === undefined && machines.length !== 1) {
+      throw new BadRequestException(
+        `Material ${item.materialCode} punya lebih dari satu mesin, pilih mesin yang dipakai`,
+      );
+    }
+
+    const machine =
+      machineId === undefined
+        ? machines[0]
+        : machines.find((m) => m.id === machineId);
+    if (!machine) {
+      throw new BadRequestException(
+        `Mesin tidak termasuk dalam setting material ${item.materialCode}`,
+      );
+    }
+    if (!machine.isActive) {
+      throw new BadRequestException(
+        `Mesin ${machine.machineCode} sudah dinonaktifkan`,
+      );
+    }
+
+    const lotCode = machine.lotCode;
+    if (!lotCode) {
+      throw new BadRequestException(
+        `Kode lot mesin ${machine.machineCode} belum diisi. Lengkapi di Master Mesin`,
+      );
+    }
+    return { machine, lotCode };
   }
 
   /* ==========================================================================
@@ -165,8 +261,26 @@ export class StickerService {
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
 
-    const qb = this.stickerRepo.createQueryBuilder('s');
+    const qb = this.applyListFilters(
+      this.stickerRepo.createQueryBuilder('s'),
+      query,
+    );
 
+    const [data, total] = await qb
+      .orderBy('s.createdAt', 'DESC')
+      .addOrderBy('s.id', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return toPaginated(data, total, page, limit);
+  }
+
+  /** Terapkan filter daftar (material item, status, Lot No., rentang tanggal) ke query stiker. */
+  private applyListFilters(
+    qb: SelectQueryBuilder<Sticker>,
+    query: ListStickerQueryDto,
+  ) {
     if (query.materialItemId) {
       qb.andWhere('s.materialItemId = :mid', { mid: query.materialItemId });
     }
@@ -188,13 +302,78 @@ export class StickerService {
         to: new Date(`${query.dateTo}T23:59:59.999${LABEL_TZ_OFFSET}`),
       });
     }
+    return qb;
+  }
 
-    const [data, total] = await qb
-      .orderBy('s.createdAt', 'DESC')
-      .addOrderBy('s.id', 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount();
+  /**
+   * Daftar stiker dikelompokkan per bundle (per sekali cetak), terbaru dulu, dipaginasi PER BUNDLE
+   * agar satu bundle tidak terpotong di tengah halaman. Filter yang sama dengan findPage: sebuah bundle
+   * tampil bila minimal satu stikernya cocok, dan seluruh stikernya ikut ditampilkan.
+   * Stiker lama (tanpa batchId) tampil sebagai bundle berisi satu stiker.
+   */
+  async findBundles(query: ListStickerQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+
+    const groups = await this.applyListFilters(
+      this.stickerRepo.createQueryBuilder('s'),
+      query,
+    )
+      .select(BUNDLE_KEY, 'bundleKey')
+      .addSelect('MAX(s.createdAt)', 'lastAt')
+      .addSelect('MAX(s.id)', 'lastId')
+      .groupBy(BUNDLE_KEY)
+      .orderBy('lastAt', 'DESC')
+      .addOrderBy('lastId', 'DESC')
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .getRawMany<{ bundleKey: string }>();
+
+    const totalRow = await this.applyListFilters(
+      this.stickerRepo.createQueryBuilder('s'),
+      query,
+    )
+      .select(`COUNT(DISTINCT ${BUNDLE_KEY})`, 'total')
+      .getRawOne<{ total: string }>();
+    const total = Number(totalRow?.total ?? 0);
+
+    const keys = groups.map((g) => String(g.bundleKey));
+    const stickers = keys.length
+      ? await this.stickerRepo
+          .createQueryBuilder('s')
+          .where(`${BUNDLE_KEY} IN (:...keys)`, { keys })
+          .orderBy('s.id', 'ASC')
+          .getMany()
+      : [];
+
+    const byKey = new Map<string, Sticker[]>();
+    for (const s of stickers) {
+      const key = s.batchId ?? `S${s.id}`;
+      const list = byKey.get(key);
+      if (list) list.push(s);
+      else byKey.set(key, [s]);
+    }
+
+    const data = keys.flatMap((key) => {
+      const list = byKey.get(key);
+      const first = list?.[0];
+      if (!list || !first) return [];
+      return [
+        {
+          key,
+          batchId: first.batchId,
+          createdAt: first.createdAt,
+          picName: first.picName,
+          machineCode: first.machineCode,
+          lotBatch: first.lotBatch,
+          winderNo: first.winderNo,
+          slitterNo: first.slitterNo,
+          count: list.length,
+          voidCount: list.filter((s) => s.status === StickerStatus.VOID).length,
+          stickers: list,
+        },
+      ];
+    });
 
     return toPaginated(data, total, page, limit);
   }
@@ -206,18 +385,33 @@ export class StickerService {
     return sticker;
   }
 
-  /** Satu stiker berdasarkan Lot No.; 404 bila tidak ada. */
-  async findByLotNo(lotNo: string) {
-    const sticker = await this.stickerRepo.findOne({ where: { lotNo } });
-    if (!sticker) {
-      throw new NotFoundException(`Lot No. ${lotNo} tidak ditemukan`);
+  /**
+   * Satu stiker berdasarkan Lot No. Lot No. hanya unik per Material Code, jadi sertakan
+   * materialCode bila ada. Tanpa materialCode: 404 bila tidak ada, 409 bila dipakai lebih dari satu material.
+   */
+  async findByLotNo(lotNo: string, materialCode?: string) {
+    const matches = await this.stickerRepo.find({
+      where: materialCode ? { lotNo, materialCode } : { lotNo },
+      take: 2,
+    });
+    if (matches.length === 0) {
+      throw new NotFoundException(
+        materialCode
+          ? `Lot No. ${lotNo} untuk Material Code ${materialCode} tidak ditemukan`
+          : `Lot No. ${lotNo} tidak ditemukan`,
+      );
     }
-    return sticker;
+    if (matches.length > 1) {
+      throw new ConflictException(
+        `Lot No. ${lotNo} dipakai lebih dari satu material, sertakan Material Code`,
+      );
+    }
+    return matches[0];
   }
 
   /**
    * Cari stiker dari hasil scan. Isi barcode/QR berformat "<Material Code> <Lot No.>";
-   * jika hanya satu token, dianggap Lot No. Bila Material Code ikut terbaca, harus cocok dengan stikernya.
+   * jika hanya satu token, dianggap Lot No. (bisa ambigu antar material, lihat findByLotNo).
    */
   async findByScan(raw: string) {
     const tokens = (raw ?? '').trim().split(/\s+/).filter(Boolean);
@@ -229,14 +423,7 @@ export class StickerService {
     }
 
     const materialCode = tokens.length === 2 ? tokens[0] : undefined;
-
-    const sticker = await this.findByLotNo(lotNo);
-    if (materialCode && sticker.materialCode !== materialCode) {
-      throw new BadRequestException(
-        'Material Code pada hasil scan tidak cocok dengan Lot No. tersebut',
-      );
-    }
-    return sticker;
+    return this.findByLotNo(lotNo, materialCode);
   }
 
   /** Riwayat reprint dan void satu stiker, terbaru dulu. */
@@ -268,7 +455,13 @@ export class StickerService {
       sticker.printCount += 1;
       sticker.lastPrintedAt = new Date();
       await manager.save(sticker);
-      await this.writeLog(manager, sticker, StickerAction.REPRINT, reason, actor);
+      await this.writeLog(
+        manager,
+        sticker,
+        StickerAction.REPRINT,
+        reason,
+        actor,
+      );
       return sticker;
     });
   }

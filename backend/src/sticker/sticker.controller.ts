@@ -45,8 +45,11 @@ export class StickerController {
   // --- Cetak ---
 
   /**
-   * POST /batch - Buat n stiker sekaligus. Mengembalikan stiker lengkap dengan Lot No.
-   * (frontend memakai hasil ini untuk preview dan cetak, bukan nomor buatan sendiri).
+   * POST /batch - Cetak satu bundle: buat n stiker sekaligus (n = jumlah items, harus sesuai
+   * roll per bundle ± toleransi pada material). Input: materialItemId, picId, machineId (opsional bila
+   * material hanya punya satu mesin), lotBatch, winderNo, slitterNo, items.
+   * Mengembalikan stiker lengkap dengan Lot No. (frontend memakai hasil ini untuk preview dan cetak,
+   * bukan nomor buatan sendiri).
    */
   @Post('batch')
   createBatch(@Body() dto: CreateStickerBatchDto) {
@@ -61,6 +64,15 @@ export class StickerController {
     return this.service.findPage(query);
   }
 
+  /**
+   * GET /bundles - Daftar stiker dikelompokkan per bundle (per sekali cetak), berhalaman per bundle.
+   * Filter sama dengan GET /. Cetak ulang dan void tetap per stiker lewat /:id/reprint dan /:id/void.
+   */
+  @Get('bundles')
+  findBundles(@Query() query: ListStickerQueryDto) {
+    return this.service.findBundles(query);
+  }
+
   /** GET /pics - Daftar PIC (id, fullname, username) untuk select search di form cetak. */
   @Get('pics')
   findPics() {
@@ -73,10 +85,16 @@ export class StickerController {
     return this.service.findByScan(code);
   }
 
-  /** GET /lot/:lotNo - Cari stiker berdasarkan Lot No. */
+  /**
+   * GET /lot/:lotNo?materialCode= - Cari stiker berdasarkan Lot No.
+   * Lot No. hanya unik per Material Code, jadi sertakan materialCode agar hasilnya pasti satu.
+   */
   @Get('lot/:lotNo')
-  findByLotNo(@Param('lotNo') lotNo: string) {
-    return this.service.findByLotNo(lotNo);
+  findByLotNo(
+    @Param('lotNo') lotNo: string,
+    @Query('materialCode') materialCode?: string,
+  ) {
+    return this.service.findByLotNo(lotNo, materialCode?.trim() || undefined);
   }
 
   /** GET /:id - Detail satu stiker. */

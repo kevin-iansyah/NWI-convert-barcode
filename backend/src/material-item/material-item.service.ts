@@ -1,16 +1,18 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
   toPaginated,
 } from 'src/common/pagination/pagination';
 import { MaterialItem } from './entities/material-item.entity';
+import { Machine } from '../machine/entities/machine.entity';
 import { CreateMaterialItemDto } from './dto/create-material-item.dto';
 import { UpdateMaterialItemDto } from './dto/update-material-item.dto';
 
@@ -27,15 +29,19 @@ export class MaterialItemService {
   constructor(
     @InjectRepository(MaterialItem)
     private readonly itemRepo: Repository<MaterialItem>,
+    @InjectRepository(Machine)
+    private readonly machineRepo: Repository<Machine>,
   ) {}
 
   /* ==========================================================================
    * QUERY & DETAIL
    * ========================================================================== */
 
-  /** Query dasar daftar material item, urut Material Code; dipakai findAll dan findPage. */
+  /** Query dasar daftar material item (beserta mesinnya), urut Material Code; dipakai findAll dan findPage. */
   private listQuery(filter: MaterialItemListFilter) {
-    const qb = this.itemRepo.createQueryBuilder('i');
+    const qb = this.itemRepo
+      .createQueryBuilder('i')
+      .leftJoinAndSelect('i.machines', 'm');
 
     if (filter.search?.trim()) {
       qb.andWhere(
@@ -47,7 +53,9 @@ export class MaterialItemService {
       qb.andWhere('i.isActive = :active', { active: filter.isActive });
     }
 
-    return qb.orderBy('i.materialCode', 'ASC');
+    return qb
+      .orderBy('i.materialCode', 'ASC')
+      .addOrderBy('m.machineCode', 'ASC');
   }
 
   /** Daftar material item tanpa paginasi, bisa difilter (lihat MaterialItemListFilter). */
@@ -70,9 +78,13 @@ export class MaterialItemService {
     return toPaginated(data, total, safePage, safeLimit);
   }
 
-  /** Satu material item berdasarkan id; 404 bila tidak ada. */
+  /** Satu material item (beserta mesinnya) berdasarkan id; 404 bila tidak ada. */
   async findOne(id: number) {
-    const item = await this.itemRepo.findOne({ where: { id } });
+    const item = await this.itemRepo.findOne({
+      where: { id },
+      relations: { machines: true },
+      order: { machines: { machineCode: 'ASC' } },
+    });
     if (!item) {
       throw new NotFoundException(`Material item #${id} tidak ditemukan`);
     }
@@ -83,23 +95,36 @@ export class MaterialItemService {
    * TAMBAH, UBAH & STATUS
    * ========================================================================== */
 
-  /** Tambah material item baru; 409 bila Material Code sudah terdaftar. */
+  /** Tambah material item baru; 409 bila Material Code sudah terdaftar, 400 bila mesin/toleransi tidak valid. */
   async create(dto: CreateMaterialItemDto) {
-    await this.assertCodeFree(dto.materialCode);
-    return this.itemRepo.save(this.itemRepo.create(dto));
+    const { machineIds, ...data } = dto;
+    await this.assertCodeFree(data.materialCode);
+    this.assertBundleRange(data.rollsPerBundle, data.rollsPerBundleTolerance);
+    const machines = await this.resolveMachines(machineIds);
+    const saved = await this.itemRepo.save(
+      this.itemRepo.create({ ...data, machines }),
+    );
+    return this.findOne(saved.id);
   }
 
   /**
    * Ubah material item (parsial). Material Code boleh diganti selama belum dipakai item lain.
+   * machineIds, bila dikirim, MENGGANTI seluruh daftar mesin material ini.
    * Label yang sudah tercetak tidak terpengaruh karena datanya disimpan sebagai snapshot saat cetak.
    */
   async update(id: number, dto: UpdateMaterialItemDto) {
+    const { machineIds, ...data } = dto;
     const item = await this.findOne(id);
-    if (dto.materialCode && dto.materialCode !== item.materialCode) {
-      await this.assertCodeFree(dto.materialCode, id);
+    if (data.materialCode && data.materialCode !== item.materialCode) {
+      await this.assertCodeFree(data.materialCode, id);
     }
-    Object.assign(item, dto);
-    return this.itemRepo.save(item);
+    if (machineIds !== undefined) {
+      item.machines = await this.resolveMachines(machineIds);
+    }
+    Object.assign(item, data);
+    this.assertBundleRange(item.rollsPerBundle, item.rollsPerBundleTolerance);
+    await this.itemRepo.save(item);
+    return this.findOne(id);
   }
 
   /** Aktifkan/nonaktifkan material item. Tidak dihapus agar riwayat label tetap bisa ditelusur. */
@@ -119,6 +144,28 @@ export class MaterialItemService {
     if (existing && existing.id !== exceptId) {
       throw new ConflictException(
         `Material Code ${materialCode} sudah terdaftar`,
+      );
+    }
+  }
+
+  /** Ambil entity mesin dari daftar id; 400 bila ada id yang tidak ditemukan. */
+  private async resolveMachines(ids: number[]) {
+    const machines = await this.machineRepo.find({ where: { id: In(ids) } });
+    if (machines.length !== new Set(ids).size) {
+      const found = new Set(machines.map((m) => m.id));
+      const missing = ids.filter((id) => !found.has(id));
+      throw new BadRequestException(
+        `Mesin dengan ID ${missing.join(', ')} tidak ditemukan`,
+      );
+    }
+    return machines;
+  }
+
+  /** Toleransi harus lebih kecil dari jumlah roll agar batas bawah (roll - toleransi) tetap minimal 1. */
+  private assertBundleRange(rolls?: number | null, tolerance?: number | null) {
+    if (rolls != null && (tolerance ?? 0) >= rolls) {
+      throw new BadRequestException(
+        'rollsPerBundleTolerance harus lebih kecil dari rollsPerBundle',
       );
     }
   }
