@@ -17,16 +17,18 @@
       <!-- Info material item -->
       <loading-panel-table v-if="itemLoading" message="Memuat data material item..." />
 
-      <div v-else-if="item" class="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div v-else-if="item" class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div v-for="info in itemInfo" :key="info.label" class="bg-white rounded-2xl px-4 py-3 border border-white/60">
           <p class="text-[10px] font-bold text-slate-400 tracking-widest uppercase">{{ info.label }}</p>
           <p class="mt-1 text-sm font-bold text-slate-700 truncate">{{ info.value }}</p>
         </div>
 
-        <div class="col-span-2 md:col-span-5 flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs font-semibold text-amber-800">
-          <span class="w-4 h-4 rounded-full border border-slate-300 shrink-0" :style="{ backgroundColor: item.paperColor }"></span>
+        <div class="col-span-2 md:col-span-5 flex items-center gap-2 rounded-xl bg-white border border-white/60 px-4 py-2.5 text-xs font-semibold text-slate-600">
+          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: item.paperColor }">
+            <span v-if="item.paperSymbol" class="inline-flex h-3.5 w-3.5 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(item.paperSymbol)"></span>
+          </span>
           <span>
-            Gunakan kertas label: <strong>{{ item.paperColorName }}</strong>
+            Legenda pada label: <strong>{{ item.paperColorName }}</strong>
           </span>
           <span v-if="!item.isActive" class="ml-auto rounded-full bg-rose-100 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-700">Material item nonaktif</span>
         </div>
@@ -63,7 +65,7 @@
                 </tr>
               </thead>
               <tbody v-for="b in bundles" :key="b.key" class="divide-y divide-slate-50 text-slate-600">
-                <!-- Header bundle (satu kali cetak); stiker lama tanpa batchId tampil tanpa header -->
+                <!-- Header winder roll (satu kali cetak); stiker lama tanpa batchId tampil tanpa header -->
                 <tr v-if="b.batchId" class="bg-slate-50/80 cursor-pointer hover:bg-slate-100/70 transition-colors" @click="toggleBundle(b.key)">
                   <td colspan="9" class="px-3 md:px-5 py-2.5">
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -105,7 +107,7 @@
 
         <!-- Paginasi -->
         <div v-if="bundles.length > 0" class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 px-4 md:px-5 py-3">
-          <p class="text-xs font-semibold text-slate-500">Halaman {{ page }} dari {{ totalPages }} &bull; {{ total }} bundle</p>
+          <p class="text-xs font-semibold text-slate-500">Halaman {{ page }} dari {{ totalPages }} &bull; {{ total }} winder roll</p>
           <div class="flex items-center gap-2">
             <ui-button variant="slate" tone="soft" :icon="ChevronLeft" :disabled="page <= 1 || listLoading" @click="page--">Sebelumnya</ui-button>
             <ui-button variant="slate" tone="soft" :disabled="page >= totalPages || listLoading" @click="page++">Berikutnya</ui-button>
@@ -118,10 +120,10 @@
   <!-- Modal -->
   <label-create-modal v-if="item" v-model="isCreateOpen" :item="item" @created="onCreated" />
   <label-reason-modal v-model="isReasonOpen" :mode="reasonMode" :sticker="reasonTarget" :loading="reasonLoading" @confirm="onReasonConfirm" />
-  <label-preview-modal v-model="isPreviewOpen" :sticker="previewTarget" :kind="config.kind" :width-mm="config.widthMm" :height-mm="config.heightMm" />
+  <label-preview-modal v-model="isPreviewOpen" :sticker="previewTarget" :kind="config.kind" :mode="config.mode" :width-mm="size.widthMm" :height-mm="size.heightMm" />
 
   <!-- Lembar cetak (tersembunyi di layar) -->
-  <label-print-sheet v-if="printQueue.length" :stickers="printQueue" :kind="config.kind" :width-mm="config.widthMm" :height-mm="config.heightMm" />
+  <label-print-sheet v-if="printQueue.length" :stickers="printQueue" :kind="config.kind" :mode="config.mode" :orientation="config.orientation" :width-mm="size.widthMm" :height-mm="size.heightMm" />
 </template>
 
 <script setup lang="ts">
@@ -131,6 +133,7 @@ import { ArrowLeft, Printer, Search, Tag, ChevronLeft, ChevronRight, ChevronDown
 import { useApi } from "~/composable/useApi";
 import { usePagination } from "~/composable/usePagination";
 import { useLabelConfig } from "~/composable/useLabelConfig";
+import { symbolMarkup } from "~/composable/labelSymbols";
 import { errorMessage } from "~/composable/useErrorMessage";
 import type { MaterialItemRow, Paginated, StickerBundle, StickerRow, StickerView } from "~/types/labelTypes";
 
@@ -138,7 +141,7 @@ useHead({ title: "Detail Material Item" });
 
 const route = useRoute();
 const api = useApi();
-const { config } = useLabelConfig();
+const { config, size } = useLabelConfig();
 
 const itemId = computed(() => Number(route.params.id));
 const item = ref<MaterialItemRow | null>(null);
@@ -168,7 +171,7 @@ const itemInfo = computed(() =>
         { label: "Spec", value: item.value.spec },
         { label: "Berat Standar", value: `${formatNumber(item.value.weight)} kg` },
         { label: "Panjang Standar", value: `${formatNumber(item.value.length)} m` },
-        { label: "Manufacturer", value: item.value.manufacturer },
+        // { label: "Manufacturer", value: item.value.manufacturer },
       ]
     : [],
 );
@@ -231,7 +234,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => clearTimeout(searchTimer));
 
-/* ---------- Bundle: lipat/buka & ringkasan ---------- */
+/* ---------- Winder roll (satu cetakan): lipat/buka & ringkasan ---------- */
 const collapsedKeys = ref(new Set<string>());
 const isCollapsed = (key: string) => collapsedKeys.value.has(key);
 const toggleBundle = (key: string) => {
@@ -239,7 +242,7 @@ const toggleBundle = (key: string) => {
   else collapsedKeys.value.add(key);
 };
 
-/** Rentang Lot No. satu bundle, mis. "216121-01001-101 s.d. 104" (3 digit terakhir = slitter + width). */
+/** Rentang Lot No. satu winder roll, mis. "216121-01001-101 s.d. 104" (3 digit terakhir = slitter + width). */
 const lotRange = (b: StickerBundle) => {
   const first = b.stickers[0];
   const last = b.stickers[b.stickers.length - 1];

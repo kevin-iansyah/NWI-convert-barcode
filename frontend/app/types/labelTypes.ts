@@ -1,6 +1,12 @@
 /** Jenis kode pada label: BAR = Code 128 (default), QR = QR Code. */
 export type LabelCodeKind = "BAR" | "QR";
 
+/** Mode cetak: THERMAL = satu label per halaman (printer label), A4 = banyak label per lembar kertas biasa. */
+export type PrintMode = "THERMAL" | "A4";
+
+/** Orientasi kertas A4; AUTO memilih yang memuat label terbanyak per lembar. */
+export type A4Orientation = "AUTO" | "PORTRAIT" | "LANDSCAPE";
+
 /** Mesin yang dipasang pada material item (bagian dari GET /material-item). */
 export interface MachineOption {
   id: number;
@@ -22,6 +28,8 @@ export interface MaterialItemRow {
   manufacturer: string;
   paperColor: string; // hex #RRGGBB
   paperColorName: string;
+  /** Simbol legenda untuk label thermal (kunci di labelSymbols.ts); null = data lama yang belum dipilih. */
+  paperSymbol: string | null;
   /** Setting No. Lot: mesin yang boleh dipakai (urut Kode Mesin). */
   machines: MachineOption[];
   /** Jumlah roll kecil per bundle; null = data lama yang belum dilengkapi. */
@@ -44,6 +52,10 @@ export interface StickerView {
   hole: number | null;
   addition: number | null;
   picName: string;
+  /** Legenda label (snapshot saat cetak); kosong pada stiker lama = legenda tidak dicetak. */
+  paperColor?: string | null;
+  paperColorName?: string | null;
+  paperSymbol?: string | null;
 }
 
 export type StickerStatus = "PRINTED" | "VOID";
@@ -80,6 +92,13 @@ export interface StickerBundle {
   count: number;
   voidCount: number;
   stickers: StickerRow[];
+}
+
+/** Simbol legenda yang sudah dipakai material item, dari GET /material-item/symbols/used. */
+export interface UsedSymbol {
+  symbol: string;
+  materialItemId: number;
+  materialCode: string;
 }
 
 /** Opsi PIC dari GET /sticker/pics. */

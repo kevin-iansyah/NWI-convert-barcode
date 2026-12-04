@@ -66,13 +66,20 @@ export class MaterialItem {
   })
   manufacturer!: string;
 
-  /** Warna kertas label yang harus terpasang di printer, kode hex '#RRGGBB' (mis. '#F6D35B'). Tidak ikut dicetak. */
+  /** Warna legenda pada label (kertas label kini putih semua), kode hex '#RRGGBB' (mis. '#F6D35B'). Dicetak sebagai penanda hanya di mode cetak A4. */
   @Column({ type: 'varchar', length: 7 })
   paperColor!: string;
 
-  /** Nama warna untuk peringatan ke operator (mis. 'Kuning'). */
+  /** Nama warna pada legenda label (mis. 'Kuning'); tercetak sebagai teks sehingga tetap terbaca di printer thermal. */
   @Column({ type: 'varchar', length: 30 })
   paperColorName!: string;
+
+  /**
+   * Simbol legenda untuk label thermal (hitam-putih), kunci dari LABEL_SYMBOL_KEYS; unik antar material item.
+   * Nullable agar data lama tidak gagal saat sinkronisasi; untuk material baru wajib diisi lewat DTO.
+   */
+  @Column({ type: 'varchar', length: 20, unique: true, nullable: true })
+  paperSymbol!: string | null;
 
   /* ----- Setting No. Lot ----- */
 

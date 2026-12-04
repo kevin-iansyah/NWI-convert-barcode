@@ -19,5 +19,5 @@ const props = withDefaults(
   },
 );
 
-const finalClass = computed(() => cn("block text-[11px] font-bold uppercase tracking-wide mb-1.5", props.highlight ? "text-emerald-700" : "text-slate-400", props.class));
+const finalClass = computed(() => cn("block text-[11px] font-semibold uppercase tracking-wide mb-1.5", props.highlight ? "text-emerald-700" : "text-slate-400", props.class));
 </script>

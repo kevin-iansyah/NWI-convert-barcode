@@ -26,10 +26,11 @@ import { StickerLog } from './entities/sticker-log.entity';
 import { StickerAction, StickerStatus } from './entities/sticker-status.enum';
 import { CreateStickerBatchDto } from './dto/create-sticker-batch.dto';
 import { ListStickerQueryDto } from './dto/list-sticker-query.dto';
+import { WinderStatusQueryDto } from './dto/winder-status-query.dto';
 import {
   LABEL_TZ_OFFSET,
   MAX_WIDTH_NO,
-  buildLotKey,
+  buildWinderKey,
   formatLotNo,
   toDateParts,
 } from './lot-number.util';
@@ -53,12 +54,12 @@ export class StickerService {
   ) {}
 
   /* ==========================================================================
-   * CETAK BATCH (SATU BUNDLE)
+   * CETAK BATCH (SATU WINDER ROLL)
    * ========================================================================== */
 
   /**
-   * Cetak satu bundle: buat n stiker (n = jumlah elemen items) dalam SATU transaksi.
-   * Validasi material item (aktif, setting No. Lot lengkap, n sesuai roll per bundle ± toleransi),
+   * Cetak satu winder roll: buat n stiker (n = jumlah elemen items, roll kecil hasil potong) dalam SATU transaksi.
+   * Validasi material item (aktif, setting No. Lot lengkap, n sesuai roll kecil per winder roll ± toleransi),
    * mesin, dan PIC; ambil n nomor width berurutan; lalu simpan.
    * Jika ada yang gagal, semuanya dibatalkan, termasuk penghitung width (tidak ada nomor bolong).
    */
@@ -81,7 +82,7 @@ export class StickerService {
         );
       }
 
-      this.assertBundleCount(item, count);
+      this.assertWinderRollCount(item, count);
       const { machine, lotCode } = this.pickMachine(item, dto.machineId);
 
       const pic = await manager.findOne(User, { where: { id: dto.picId } });
@@ -89,29 +90,29 @@ export class StickerService {
         throw new BadRequestException('PIC tidak valid');
       }
 
-      // Lot key = Lot No. tanpa width; width lanjut selama lot key (per material) sama
-      const lotKey = buildLotKey(
+      // Winder key = penanda satu roll besar (mesin, tanggal, lot, winder). Width lanjut selama
+      // winder key (per material) sama, walau Slitter berbeda.
+      const winderKey = buildWinderKey(
         {
           machineLotCode: lotCode,
           lotBatch: dto.lotBatch,
           winderNo: dto.winderNo,
-          slitterNo: dto.slitterNo,
         },
         toDateParts(),
       );
       const firstWidth = await this.allocateWidths(
         manager,
         item.materialCode,
-        lotKey,
+        winderKey,
         count,
       );
 
-      // Semua stiker dalam satu cetak berbagi batchId (dipakai untuk pengelompokan per bundle)
+      // Semua stiker dalam satu cetak berbagi batchId (dipakai untuk pengelompokan per winder roll)
       const batchId = randomUUID();
 
       const stickers = dto.items.map((entry, i) =>
         manager.create(Sticker, {
-          lotNo: formatLotNo(lotKey, firstWidth + i),
+          lotNo: formatLotNo(winderKey, dto.slitterNo, firstWidth + i),
           batchId,
           // komponen Lot No.
           machineId: machine.id,
@@ -129,6 +130,9 @@ export class StickerService {
           length: item.length,
           unit: item.unit,
           manufacturer: item.manufacturer,
+          paperColor: item.paperColor,
+          paperColorName: item.paperColorName,
+          paperSymbol: item.paperSymbol,
           // snapshot PIC
           picId: pic.id,
           picName: pic.fullname,
@@ -143,26 +147,39 @@ export class StickerService {
   }
 
   /**
-   * Ambil `count` nomor width berikutnya untuk (Material Code, lot key) dan kembalikan nomor pertamanya.
+   * Ambil `count` nomor width berikutnya untuk (Material Code, winder key) dan kembalikan nomor pertamanya.
    * Baris penghitung dikunci selama transaksi, jadi dua permintaan bersamaan tidak akan mendapat nomor sama.
+   * Saat baris penghitung belum ada, nilai awalnya diambil dari width terbesar pada stiker yang sudah
+   * tercetak untuk winder key yang sama (aman bila penghitung hilang atau aturan kuncinya berubah).
    */
   private async allocateWidths(
     manager: EntityManager,
     materialCode: string,
-    lotKey: string,
+    winderKey: string,
     count: number,
   ): Promise<number> {
-    // Pastikan baris penghitung ada (aman bila dua transaksi pertama datang bersamaan)
-    await manager
-      .createQueryBuilder()
-      .insert()
-      .into(LotCounter)
-      .values({ materialCode, lotKey, lastWidth: 0 })
-      .orIgnore()
-      .execute();
+    const where = { materialCode, lotKey: winderKey };
+
+    if (!(await manager.findOne(LotCounter, { where }))) {
+      // Pastikan baris penghitung ada (aman bila dua transaksi pertama datang bersamaan)
+      await manager
+        .createQueryBuilder()
+        .insert()
+        .into(LotCounter)
+        .values({
+          ...where,
+          lastWidth: await this.maxPrintedWidth(
+            manager,
+            materialCode,
+            winderKey,
+          ),
+        })
+        .orIgnore()
+        .execute();
+    }
 
     const counter = await manager.findOneOrFail(LotCounter, {
-      where: { materialCode, lotKey },
+      where,
       lock: { mode: 'pessimistic_write' },
     });
 
@@ -170,8 +187,8 @@ export class StickerService {
     const end = counter.lastWidth + count;
     if (end > MAX_WIDTH_NO) {
       throw new BadRequestException(
-        `Nomor width untuk lot ${lotKey} hampir habis (terakhir terpakai ${counter.lastWidth}, maks ${MAX_WIDTH_NO}). ` +
-          'Gunakan nomor Winder atau Slitter lain.',
+        `Nomor width untuk roll besar ${winderKey} hampir habis (terakhir terpakai ${counter.lastWidth}, maks ${MAX_WIDTH_NO}). ` +
+          'Periksa nomor Winder.',
       );
     }
 
@@ -180,12 +197,65 @@ export class StickerService {
     return start;
   }
 
-  /** Pastikan setting No. Lot material lengkap dan jumlah stiker sesuai roll per bundle ± toleransi. */
-  private assertBundleCount(item: MaterialItem, count: number) {
+  /** Width terbesar pada stiker yang sudah tercetak untuk (Material Code, winder key); 0 bila belum ada. */
+  private async maxPrintedWidth(
+    manager: EntityManager,
+    materialCode: string,
+    winderKey: string,
+  ): Promise<number> {
+    const row = await manager
+      .createQueryBuilder(Sticker, 's')
+      .select('MAX(s.widthNo)', 'maxWidth')
+      .where('s.materialCode = :materialCode', { materialCode })
+      .andWhere('s.lotNo LIKE :prefix', { prefix: `${winderKey}-%` })
+      .getRawOne<{ maxWidth: string | null }>();
+    return Number(row?.maxWidth ?? 0);
+  }
+
+  /**
+   * Status satu winder roll (hari ini): berapa stiker yang sudah tercetak (= nomor width terakhir).
+   * Dipakai form cetak untuk memberi petunjuk "winder ini sudah punya N stiker, lanjut dari width N+1".
+   */
+  async winderStatus(query: WinderStatusQueryDto) {
+    const item = await this.stickerRepo.manager.findOne(MaterialItem, {
+      where: { id: query.materialItemId },
+      relations: { machines: true },
+    });
+    if (!item) {
+      throw new NotFoundException(
+        `Material item #${query.materialItemId} tidak ditemukan`,
+      );
+    }
+
+    const { lotCode } = this.pickMachine(item, query.machineId);
+    const winderKey = buildWinderKey(
+      {
+        machineLotCode: lotCode,
+        lotBatch: query.lotBatch,
+        winderNo: query.winderNo,
+      },
+      toDateParts(),
+    );
+
+    const counter = await this.stickerRepo.manager.findOne(LotCounter, {
+      where: { materialCode: item.materialCode, lotKey: winderKey },
+    });
+    const lastWidth = counter
+      ? counter.lastWidth
+      : await this.maxPrintedWidth(
+          this.stickerRepo.manager,
+          item.materialCode,
+          winderKey,
+        );
+    return { winderKey, lastWidth };
+  }
+
+  /** Pastikan setting No. Lot material lengkap dan jumlah stiker sesuai roll kecil per winder roll ± toleransi. */
+  private assertWinderRollCount(item: MaterialItem, count: number) {
     const rolls = item.rollsPerBundle;
     if (rolls == null || !item.machines?.length) {
       throw new BadRequestException(
-        `Setting No. Lot material ${item.materialCode} belum lengkap (mesin dan jumlah roll per bundle). Lengkapi di Master Material Item`,
+        `Setting No. Lot material ${item.materialCode} belum lengkap (mesin dan jumlah roll kecil per winder roll). Lengkapi di Master Material Item`,
       );
     }
 
@@ -195,8 +265,8 @@ export class StickerService {
     if (count < min || count > max) {
       throw new BadRequestException(
         tolerance > 0
-          ? `Jumlah roll per bundle ${item.materialCode} harus ${min}-${max} (setting ${rolls} ± ${tolerance}), diterima ${count}`
-          : `Jumlah roll per bundle ${item.materialCode} harus tepat ${rolls}, diterima ${count}`,
+          ? `Jumlah roll kecil per winder roll ${item.materialCode} harus ${min}-${max} (setting ${rolls} ± ${tolerance}), diterima ${count}`
+          : `Jumlah roll kecil per winder roll ${item.materialCode} harus tepat ${rolls}, diterima ${count}`,
       );
     }
   }

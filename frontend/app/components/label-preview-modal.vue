@@ -18,8 +18,8 @@
             </button>
           </div>
 
-          <!-- Pilih mode preview -->
-          <div class="inline-flex rounded-xl border border-slate-200 overflow-hidden">
+          <!-- Pilih mode preview (disembunyikan selama Barcode tidak dipakai) -->
+          <div v-if="SHOW_BAR_OPTION" class="inline-flex rounded-xl border border-slate-200 overflow-hidden">
             <button v-for="k in kinds" :key="k.value" type="button" class="px-4 py-2.5 text-xs font-bold transition-colors" :class="previewKind === k.value ? 'bg-brand-navy text-white' : 'bg-white text-slate-500 hover:bg-slate-50'" @click="previewKind = k.value">
               {{ k.label }}
             </button>
@@ -28,13 +28,13 @@
           <!-- Area preview: bisa di-scroll bila ukuran label (mm) lebih lebar dari modal -->
           <div class="overflow-auto rounded-2xl bg-slate-100 p-4 flex justify-center">
             <div class="shadow-md shrink-0">
-              <label-sticker :key="previewKind" :sticker="sticker" :kind="previewKind" :width-mm="widthMm" :height-mm="heightMm" />
+              <label-sticker :key="previewKind" :sticker="sticker" :kind="previewKind" :mode="mode" :width-mm="widthMm" :height-mm="heightMm" />
             </div>
           </div>
 
           <p class="text-[11px] font-medium text-slate-500">
-            Ukuran {{ widthMm }} × {{ heightMm }} mm &bull; Mode preview: {{ previewKind === "BAR" ? "Barcode" : "QR" }}
-            <span v-if="previewKind !== kind" class="text-amber-600">(berbeda dari pengaturan cetak saat ini)</span>
+            {{ mode === "A4" ? "Kertas A4" : "Thermal" }} &bull; Ukuran {{ widthMm }} × {{ heightMm }} mm<template v-if="SHOW_BAR_OPTION"> &bull; Mode preview: {{ previewKind === "BAR" ? "Barcode" : "QR" }}</template>
+            <span v-if="SHOW_BAR_OPTION && previewKind !== kind" class="text-amber-600">(berbeda dari pengaturan cetak saat ini)</span>
           </p>
 
           <div class="flex items-center justify-end pt-4 border-t border-slate-100">
@@ -49,12 +49,14 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { Eye, X } from "@lucide/vue";
-import type { LabelCodeKind, StickerView } from "~/types/labelTypes";
+import { SHOW_BAR_OPTION } from "~/composable/useLabelConfig";
+import type { LabelCodeKind, PrintMode, StickerView } from "~/types/labelTypes";
 
 const props = defineProps<{
   modelValue: boolean;
   sticker: StickerView | null;
   kind: LabelCodeKind;
+  mode?: PrintMode;
   widthMm: number;
   heightMm: number;
 }>();

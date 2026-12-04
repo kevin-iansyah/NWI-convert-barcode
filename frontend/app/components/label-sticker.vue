@@ -1,6 +1,16 @@
 <template>
   <div class="lbl" :class="kind === 'QR' ? 'is-qr' : 'is-bar'" :style="{ '--w': widthMm + 'mm', '--h': heightMm + 'mm' }">
-    <div class="lbl-head">{{ sticker.manufacturer }}</div>
+    <div class="lbl-head">
+      <span class="head-text">{{ sticker.manufacturer }}</span>
+
+      <!-- Legenda material: kotak (diwarnai di mode A4, hitam-putih di thermal) berisi simbol, plus nama warna sebagai teks -->
+      <span v-if="hasLegend" class="legend">
+        <span v-if="showLegendBox" class="legend-box" :style="legendBoxStyle">
+          <span v-if="symbolHtml" class="legend-sym" v-html="symbolHtml"></span>
+        </span>
+        <span v-if="sticker.paperColorName" class="legend-name">{{ sticker.paperColorName }}</span>
+      </span>
+    </div>
 
     <!-- ===== BAR: barcode selebar label (Code 128 berisi 24 karakter = 244 modul, butuh lebar ±70 mm) ===== -->
     <template v-if="kind === 'BAR'">
@@ -62,18 +72,41 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { buildCodeText, renderCodeSvg } from "~/composable/useLabelCode";
-import type { LabelCodeKind, StickerView } from "~/types/labelTypes";
+import { symbolMarkup } from "~/composable/labelSymbols";
+import type { LabelCodeKind, PrintMode, StickerView } from "~/types/labelTypes";
 
 /**
  * Satu label stiker. Seluruh ukuran dalam satuan em yang diturunkan dari lebar label,
  * jadi tata letak ikut membesar/mengecil saat ukuran label (mm) diubah.
  */
-const props = defineProps<{
-  sticker: StickerView;
-  kind: LabelCodeKind;
-  widthMm: number;
-  heightMm: number;
-}>();
+const props = withDefaults(
+  defineProps<{
+    sticker: StickerView;
+    kind: LabelCodeKind;
+    /** THERMAL = legenda hitam-putih (simbol); A4 = kotak legenda diwarnai sesuai warna material. */
+    mode?: PrintMode;
+    widthMm: number;
+    heightMm: number;
+  }>(),
+  { mode: "THERMAL" },
+);
+
+/* ---------- Legenda (snapshot saat cetak; stiker lama tanpa legenda tidak menampilkannya) ---------- */
+const hasLegend = computed(() => !!(props.sticker.paperColorName || props.sticker.paperSymbol));
+const useColor = computed(() => props.mode === "A4" && !!props.sticker.paperColor);
+/** Simbol digambar langsung sebagai SVG (tanpa komponen terpisah); kosong bila material belum punya simbol. */
+const symbolHtml = computed(() => symbolMarkup(props.sticker.paperSymbol));
+const showLegendBox = computed(() => useColor.value || !!symbolHtml.value);
+
+/** Warna simbol di atas latar berwarna: hitam atau putih, mana yang lebih terbaca. */
+const contrastOn = (hex: string) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return "#000";
+  const n = parseInt(m[1]!, 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? "#000" : "#fff";
+};
+const legendBoxStyle = computed(() => (useColor.value ? { backgroundColor: props.sticker.paperColor as string, color: contrastOn(props.sticker.paperColor as string) } : { color: "#000" }));
 
 const codeText = computed(() => buildCodeText(props.sticker.materialCode, props.sticker.lotNo));
 const svg = computed(() => renderCodeSvg(props.kind, codeText.value));
@@ -109,11 +142,51 @@ const fields = computed(() => [
   overflow: hidden;
 }
 .lbl-head {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
   font-weight: 700;
   font-size: 1.05em;
   padding: 0.35em 0.5em;
   border-bottom: 0.12em solid #000;
+}
+.head-text {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: 0.8em;
+}
+.legend-box {
+  width: 1.7em;
+  height: 1.7em;
+  box-sizing: border-box;
+  border: 0.1em solid #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  /* Cetak warna latar apa adanya (browser biasanya menghilangkannya) */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.legend-sym {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lbl .legend-box :deep(svg) {
+  width: 1.25em;
+  height: 1.25em;
+}
+.legend-name {
+  white-space: nowrap;
 }
 .lbl-body {
   flex: 1;

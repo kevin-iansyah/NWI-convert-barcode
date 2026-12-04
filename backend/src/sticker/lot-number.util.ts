@@ -1,5 +1,5 @@
 /* ==========================================================================
- * PENOMORAN LOT: MMYBB L-DDWWW-SXX  (contoh: 215101-01001-101)
+ * PENOMORAN LOT: MMYBB L - DDWWW - S XX  (contoh: 215101-01001-101)
  *
  *   ① MM  Mesin       2 digit  Master Mesin (Machine.lotCode)
  *   ② Y   Tahun       1 digit  digit terakhir tahun (2025 -> 5), otomatis
@@ -10,8 +10,9 @@
  *   ⑦ S   Slitter     1 digit  manual
  *   ⑧ XX  Width       2 digit  otomatis, lanjut 01, 02, 03, ... (roll kecil hasil potong)
  *
- * "Lot key" = Lot No. tanpa ⑧ (mis. "215101-01001-1"). Selama lot key sama,
- * nomor width melanjutkan dari cetakan sebelumnya.
+ * "Winder key" = Lot No. sampai ⑥ (mis. "215101-01001"), yaitu penanda satu roll besar.
+ * Selama winder key sama, nomor width ⑧ melanjutkan dari cetakan sebelumnya, walau Slitter ⑦
+ * berbeda (roll besar yang sama dipotong menjadi roll-roll kecil).
  * ========================================================================== */
 
 /** Zona waktu pabrik; tanggal pada Lot No. mengikuti zona ini, bukan zona server. */
@@ -34,16 +35,14 @@ export interface LotDateParts {
   day: string;
 }
 
-/** Isian yang membentuk lot key (selain tanggal). */
-export interface LotKeyInput {
+/** Isian yang membentuk winder key (selain tanggal). */
+export interface WinderKeyInput {
   /** ① Kode 2 digit mesin (Machine.lotCode). */
   machineLotCode: string;
   /** ④ 1 sampai 9. */
   lotBatch: number;
   /** ⑥ 1 sampai 999. */
   winderNo: number;
-  /** ⑦ 1 sampai 9. */
-  slitterNo: number;
 }
 
 /** Tahun (1 digit), bulan, dan tanggal menurut zona waktu pabrik, mis. 2026-11-25 -> 6, "11", "25". */
@@ -58,16 +57,20 @@ export function toDateParts(date: Date = new Date()): LotDateParts {
   return { year: get('year').slice(-1), month: get('month'), day: get('day') };
 }
 
-/** Susun lot key (Lot No. tanpa width), mis. "215101-01001-1". */
-export function buildLotKey(input: LotKeyInput, date: LotDateParts): string {
+/** Susun winder key (Lot No. sampai Winder, tanpa Slitter dan Width), mis. "215101-01001". */
+export function buildWinderKey(
+  input: WinderKeyInput,
+  date: LotDateParts,
+): string {
   const winder = String(input.winderNo).padStart(3, '0');
-  return (
-    `${input.machineLotCode}${date.year}${date.month}${input.lotBatch}` +
-    `-${date.day}${winder}-${input.slitterNo}`
-  );
+  return `${input.machineLotCode}${date.year}${date.month}${input.lotBatch}-${date.day}${winder}`;
 }
 
-/** Susun Lot No. lengkap dari lot key dan nomor width, mis. ("215101-01001-1", 1) -> "215101-01001-101". */
-export function formatLotNo(lotKey: string, widthNo: number): string {
-  return `${lotKey}${String(widthNo).padStart(WIDTH_DIGITS, '0')}`;
+/** Susun Lot No. lengkap, mis. ("215101-01001", 1, 1) -> "215101-01001-101". */
+export function formatLotNo(
+  winderKey: string,
+  slitterNo: number,
+  widthNo: number,
+): string {
+  return `${winderKey}-${slitterNo}${String(widthNo).padStart(WIDTH_DIGITS, '0')}`;
 }

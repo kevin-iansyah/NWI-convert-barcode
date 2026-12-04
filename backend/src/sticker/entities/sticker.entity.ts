@@ -110,6 +110,16 @@ export class Sticker {
   @Column({ type: 'varchar', length: 100 })
   manufacturer!: string;
 
+  /* --- Snapshot legenda label (null = stiker lama, legenda tidak dicetak) --- */
+  @Column({ type: 'varchar', length: 7, nullable: true })
+  paperColor!: string | null;
+
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  paperColorName!: string | null;
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  paperSymbol!: string | null;
+
   /* --- PIC (snapshot; tanpa FK agar riwayat tetap utuh bila akun PIC dihapus) --- */
   @Column({ type: 'int' })
   picId!: number;

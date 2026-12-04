@@ -38,8 +38,8 @@
                 <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Berat (kg)</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Panjang (m)</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-left">Mesin</th>
-                <th class="px-3 md:px-5 py-3 md:py-4 text-center whitespace-nowrap">Roll / Bundle</th>
-                <th class="px-3 md:px-5 py-3 md:py-4 text-center">Kertas</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-center whitespace-nowrap">Roll / Winder</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-center">Legenda Label</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center">Status</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center w-52">Aksi Kontrol</th>
               </tr>
@@ -65,9 +65,11 @@
                   </template>
                   <span v-else class="text-slate-400">-</span>
                 </td>
-                <td class="px-3 md:px-5 py-3 md:py-4 text-center">
+                <td class="px-3 md:px-5 py-3 md:py-4">
                   <div class="inline-flex items-center gap-2">
-                    <span class="w-4 h-4 rounded-full border border-slate-300 shrink-0" :style="{ backgroundColor: it.paperColor }"></span>
+                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: it.paperColor }">
+                      <span v-if="it.paperSymbol" class="inline-flex h-4 w-4 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(it.paperSymbol)"></span>
+                    </span>
                     <span class="font-semibold">{{ it.paperColorName }}</span>
                   </div>
                 </td>
@@ -131,14 +133,15 @@
                   <form-group label="Berat Standar (kg)">
                     <ui-input v-model="form.weight" type="number" required placeholder="Contoh: 6.44" />
                   </form-group>
+
                   <form-group label="Panjang Standar (m)">
                     <ui-input v-model="form.length" type="number" required placeholder="Contoh: 3500" />
                   </form-group>
                 </div>
 
                 <!-- Setting No. Lot -->
-                <div class="space-y-4">
-                  <p class="text-[11px] font-black uppercase tracking-wider text-slate-600 mt-8">Setting No. Lot</p>
+                <div class="space-y-4 rounded-2xl border border-slate-100 bg-slate-50/50 p-3 md:p-4">
+                  <p class="text-[11px] font-black uppercase tracking-wider text-slate-500">Setting No. Lot</p>
 
                   <form-group label="Mesin yang Digunakan">
                     <div v-if="machineList.length === 0" class="text-[11px] font-semibold text-slate-400">Belum ada mesin terdaftar. Tambahkan di Master Mesin terlebih dahulu.</div>
@@ -146,12 +149,12 @@
                       <label
                         v-for="m in machineList"
                         :key="m.id"
-                        class="flex items-center gap-2 rounded-xl border text-brand-blue-900 px-3 py-2.5 text-xs font-semibold transition-colors"
-                        :class="[form.machineIds.includes(m.id) ? ' bg-slate-50 border-brand-blue-500 ring-2 ring-brand-blue-100' : ' bg-brand-blue-50/40 ', !m.isActive && !form.machineIds.includes(m.id) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-slate-300']"
+                        class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors"
+                        :class="[form.machineIds.includes(m.id) ? 'border-brand-navy bg-white text-slate-800' : 'border-slate-200 bg-white text-slate-600', !m.isActive && !form.machineIds.includes(m.id) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:border-slate-300']"
                       >
                         <input v-model="form.machineIds" type="checkbox" :value="m.id" :disabled="!m.isActive && !form.machineIds.includes(m.id)" class="h-4 w-4 rounded border-slate-300" />
                         <span class="font-mono">{{ m.machineCode }}</span>
-                        <!-- <span class="text-slate-400">Lot {{ m.lotCode ?? "-" }}</span> -->
+                        <span class="text-slate-400">Lot {{ m.lotCode ?? "-" }}</span>
                         <span v-if="!m.isActive" class="ml-auto text-[10px] text-rose-500">nonaktif</span>
                       </label>
                     </div>
@@ -159,17 +162,17 @@
                   </form-group>
 
                   <div class="grid grid-cols-2 gap-3">
-                    <form-group label="Jumlah Roll per Bundle">
-                      <ui-input v-model="form.rollsPerBundle" type="number" required placeholder="Contoh: 4" />
+                    <form-group label="Roll Kecil per Winder Roll">
+                      <ui-input v-model="form.rollsPerBundle" type="number" required placeholder="Contoh: 34" />
                     </form-group>
                     <form-group label="Toleransi (±)">
-                      <ui-input v-model="form.rollsPerBundleTolerance" type="number" required placeholder="Contoh: 1 (0 = pas)" />
+                      <ui-input v-model="form.rollsPerBundleTolerance" type="number" required placeholder="Contoh: 4 (0 = pas)" />
                     </form-group>
                   </div>
-                  <p class="text-[11px] text-slate-400 font-semibold">Jumlah roll kecil dari satu roll besar. Rentang diterima: {{ bundleRangeText }}</p>
+                  <p class="text-[11px] text-slate-400 font-semibold">Jumlah roll kecil hasil potong dari satu winder roll (roll besar). Rentang diterima: {{ bundleRangeText }}</p>
                 </div>
 
-                <form-group label="Warna Kertas Label">
+                <form-group label="Warna Legenda Label (Cetak A4)">
                   <div class="space-y-3">
                     <!-- Swatch cepat untuk warna yang umum dipakai -->
                     <div class="flex flex-wrap gap-2">
@@ -187,13 +190,34 @@
 
                     <!-- Color picker bebas + nama warna -->
                     <div class="flex items-center gap-3">
-                      <input v-model="form.paperColor" type="color" aria-label="Pilih warna kertas" class="h-10 w-14 shrink-0 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
+                      <input v-model="form.paperColor" type="color" aria-label="Pilih warna legenda" class="h-10 w-14 shrink-0 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
                       <div class="flex-1">
                         <ui-input v-model="form.paperColorName" type="text" required placeholder="Nama warna, contoh: Kuning" />
                       </div>
                     </div>
                     <p class="text-[11px] text-slate-400 font-semibold">Kode: {{ form.paperColor.toUpperCase() }} &bull; RGB: {{ rgbText }}</p>
+                    <p class="text-[11px] text-slate-400 font-semibold">Kertas label semua putih. Warna ini dicetak sebagai legenda pada label saat memakai kertas A4; nama warna selalu tercetak sebagai teks.</p>
                   </div>
+                </form-group>
+
+                <form-group label="Simbol Legenda (Printer Thermal)">
+                  <div class="grid grid-cols-6 sm:grid-cols-8 gap-2">
+                    <button
+                      v-for="s in LABEL_SYMBOLS"
+                      :key="s.key"
+                      type="button"
+                      :disabled="isSymbolTaken(s.key)"
+                      :title="symbolTitle(s)"
+                      class="flex h-10 items-center justify-center rounded-xl border transition-colors"
+                      :class="[form.paperSymbol === s.key ? 'border-brand-navy bg-brand-navy/5 ring-2 ring-brand-navy/30 text-slate-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300', isSymbolTaken(s.key) ? 'cursor-not-allowed opacity-25' : '']"
+                      @click="form.paperSymbol = s.key"
+                    >
+                      <span class="inline-flex h-5 w-5 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(s.key)"></span>
+                    </button>
+                  </div>
+                  <p class="mt-1.5 text-[11px] text-slate-400 font-semibold">
+                    {{ form.paperSymbol ? `Dipilih: ${symbolName(form.paperSymbol)}.` : "Pilih satu simbol." }} Simbol yang redup sudah dipakai material lain. Printer thermal tidak bisa mencetak warna, jadi simbol inilah yang membedakan material.
+                  </p>
                 </form-group>
 
                 <!-- Footer Buttons -->
@@ -214,6 +238,8 @@
 import { ref, computed, onMounted, h } from "vue";
 import { toast } from "vue-sonner";
 import { Plus, Search, Settings2, Package, PackagePlus, X, Loader2 } from "@lucide/vue";
+import { LABEL_SYMBOLS, symbolMarkup, symbolName } from "~/composable/labelSymbols";
+import type { LabelSymbol } from "~/composable/labelSymbols";
 
 useHead({ title: "Master Material Item" });
 
@@ -249,6 +275,7 @@ interface MaterialItemPayload {
   length: number;
   paperColor: string; // hex #RRGGBB
   paperColorName: string;
+  paperSymbol: string | null; // null = data lama yang belum dipilih
   machines: MachineOption[];
   rollsPerBundle: number | null; // null = data lama yang belum dilengkapi
   rollsPerBundleTolerance: number;
@@ -286,6 +313,7 @@ const emptyForm = () => ({
   length: "" as string | number,
   paperColor: "#F6D35B",
   paperColorName: "Kuning",
+  paperSymbol: "",
   machineIds: [] as number[],
   rollsPerBundle: "" as string | number,
   rollsPerBundleTolerance: 0 as string | number,
@@ -329,8 +357,32 @@ const filteredItems = computed(() => {
 });
 
 onMounted(async () => {
-  await Promise.all([fetchItems(), fetchMachines()]);
+  await Promise.all([fetchItems(), fetchMachines(), fetchUsedSymbols()]);
 });
+
+// Simbol legenda yang sudah dipakai material (dari backend, mencakup semua material termasuk nonaktif)
+const usedSymbols = ref<{ symbol: string; materialItemId: number; materialCode: string }[]>([]);
+
+const fetchUsedSymbols = async () => {
+  try {
+    const res: any = await $fetch("/material-item/symbols/used", {
+      baseURL: config.public.apiBaseUrl,
+      method: "GET",
+      headers: { Authorization: `Bearer ${tokenCookie.value}` },
+    });
+    usedSymbols.value = res;
+  } catch (err: any) {
+    console.error("Gagal memuat simbol yang terpakai:", err);
+  }
+};
+
+/** Simbol sudah dipakai material lain (simbol milik material yang sedang diedit tetap bisa dipilih). */
+const isSymbolTaken = (key: string) => usedSymbols.value.some((u) => u.symbol === key && u.materialItemId !== selectedItemId.value);
+
+const symbolTitle = (s: LabelSymbol) => {
+  const owner = usedSymbols.value.find((u) => u.symbol === s.key && u.materialItemId !== selectedItemId.value);
+  return owner ? `${s.name} (dipakai ${owner.materialCode})` : s.name;
+};
 
 const fetchMachines = async () => {
   try {
@@ -385,6 +437,7 @@ const openEditModal = (item: MaterialItemPayload) => {
     length: item.length,
     paperColor: item.paperColor,
     paperColorName: item.paperColorName,
+    paperSymbol: item.paperSymbol ?? "",
     machineIds: (item.machines ?? []).map((m) => m.id),
     rollsPerBundle: item.rollsPerBundle ?? "",
     rollsPerBundleTolerance: item.rollsPerBundleTolerance ?? 0,
@@ -404,12 +457,16 @@ const submitForm = async () => {
     toast?.error("Mesin Belum Dipilih", { description: "Pilih minimal satu mesin yang digunakan untuk material ini." });
     return;
   }
+  if (!form.value.paperSymbol) {
+    toast?.error("Simbol Belum Dipilih", { description: "Pilih satu simbol legenda untuk label thermal." });
+    return;
+  }
   if (!Number.isInteger(rolls) || rolls < 1) {
-    toast?.error("Jumlah Roll per Bundle Tidak Valid", { description: "Isi dengan bilangan bulat minimal 1." });
+    toast?.error("Jumlah Roll Kecil Tidak Valid", { description: "Isi dengan bilangan bulat minimal 1." });
     return;
   }
   if (!Number.isInteger(tolerance) || tolerance < 0 || tolerance >= rolls) {
-    toast?.error("Toleransi Tidak Valid", { description: "Toleransi harus bilangan bulat 0 atau lebih, dan lebih kecil dari jumlah roll per bundle." });
+    toast?.error("Toleransi Tidak Valid", { description: "Toleransi harus bilangan bulat 0 atau lebih, dan lebih kecil dari jumlah roll kecil per winder roll." });
     return;
   }
 
@@ -423,6 +480,7 @@ const submitForm = async () => {
       length: Number(form.value.length),
       paperColor: form.value.paperColor.toUpperCase(),
       paperColorName: form.value.paperColorName.trim(),
+      paperSymbol: form.value.paperSymbol,
       machineIds: form.value.machineIds,
       rollsPerBundle: rolls,
       rollsPerBundleTolerance: tolerance,
@@ -453,7 +511,7 @@ const submitForm = async () => {
     }
 
     closeModal();
-    await fetchItems();
+    await Promise.all([fetchItems(), fetchUsedSymbols()]);
   } catch (err: any) {
     console.error("Gagal memproses data material item:", err);
     // Validasi backend bisa berupa array pesan; gabungkan agar terbaca di toast

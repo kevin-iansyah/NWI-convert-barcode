@@ -57,7 +57,7 @@ export class MaterialItemController {
     @Query('page', new ParseIntPipe({ optional: true })) page?: number,
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ) {
-    const isManager = MANAGER_ROLES.includes(user.role as UserRole);
+    const isManager = MANAGER_ROLES.includes(user.role);
     const filter = {
       search,
       isActive: isManager ? boolParam(isActive) : true,
@@ -66,6 +66,13 @@ export class MaterialItemController {
     return page !== undefined || limit !== undefined
       ? this.service.findPage(filter, page, limit)
       : this.service.findAll(filter);
+  }
+
+  /** GET /symbols/used - Simbol legenda yang sudah dipakai material item (ADMIN, SUPER_ADMIN). */
+  @Get('symbols/used')
+  @Roles(...MANAGER_ROLES)
+  findUsedSymbols() {
+    return this.service.findUsedSymbols();
   }
 
   /** GET /:id - Detail satu material item. */

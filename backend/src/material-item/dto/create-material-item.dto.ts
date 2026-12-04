@@ -1,8 +1,10 @@
 import { Transform, Type } from 'class-transformer';
+import { LABEL_SYMBOL_KEYS } from '../label-symbols';
 import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -75,12 +77,16 @@ export class CreateMaterialItemDto {
   })
   paperColor!: string;
 
-  /** Nama warna untuk peringatan di UI, mis. Kuning. */
+  /** Nama warna pada legenda label, mis. Kuning. */
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
   @MaxLength(30)
   paperColorName!: string;
+
+  /** Simbol legenda untuk label thermal (hitam-putih); unik antar material item. */
+  @IsIn(LABEL_SYMBOL_KEYS, { message: 'paperSymbol tidak dikenal' })
+  paperSymbol!: string;
 
   /* ----- Setting No. Lot ----- */
 

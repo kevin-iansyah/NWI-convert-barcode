@@ -27,7 +27,7 @@
                 <th class="px-3 md:px-5 py-3 md:py-4 text-left">Spec</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Berat (kg)</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Panjang (m)</th>
-                <th class="px-3 md:px-5 py-3 md:py-4 text-center">Kertas</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-center whitespace-nowrap">Legenda Label</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center w-32">Aksi</th>
               </tr>
             </thead>
@@ -39,9 +39,12 @@
                 <td class="px-3 md:px-5 py-3 md:py-4 font-medium">{{ it.spec }}</td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-right font-medium tabular-nums">{{ formatNumber(it.weight) }}</td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-right font-medium tabular-nums">{{ formatNumber(it.length) }}</td>
-                <td class="px-3 md:px-5 py-3 md:py-4 text-center">
+                <td class="px-3 md:px-5 py-3 md:py-4">
+                  <!-- Legenda yang tercetak di label: kotak warna berisi simbol + nama warna -->
                   <div class="inline-flex items-center gap-2">
-                    <span class="w-4 h-4 rounded-full border border-slate-300 shrink-0" :style="{ backgroundColor: it.paperColor }"></span>
+                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: it.paperColor }">
+                      <span v-if="it.paperSymbol" class="inline-flex h-4 w-4 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(it.paperSymbol)"></span>
+                    </span>
                     <span class="font-semibold">{{ it.paperColorName }}</span>
                   </div>
                 </td>
@@ -63,6 +66,7 @@ import { toast } from "vue-sonner";
 import { Search, Package } from "@lucide/vue";
 import { useApi } from "~/composable/useApi";
 import { errorMessage } from "~/composable/useErrorMessage";
+import { symbolMarkup } from "~/composable/labelSymbols";
 import type { MaterialItemRow } from "~/types/labelTypes";
 
 useHead({ title: "Cetak Label" });

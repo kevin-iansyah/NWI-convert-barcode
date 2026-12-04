@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
@@ -91,6 +91,19 @@ export class MaterialItemService {
     return item;
   }
 
+  /** Simbol legenda yang sudah dipakai material item (termasuk yang nonaktif), untuk menonaktifkan pilihan di form. */
+  async findUsedSymbols() {
+    const items = await this.itemRepo.find({
+      where: { paperSymbol: Not(IsNull()) },
+      select: { id: true, materialCode: true, paperSymbol: true },
+    });
+    return items.map((i) => ({
+      symbol: i.paperSymbol as string,
+      materialItemId: i.id,
+      materialCode: i.materialCode,
+    }));
+  }
+
   /* ==========================================================================
    * TAMBAH, UBAH & STATUS
    * ========================================================================== */
@@ -99,6 +112,7 @@ export class MaterialItemService {
   async create(dto: CreateMaterialItemDto) {
     const { machineIds, ...data } = dto;
     await this.assertCodeFree(data.materialCode);
+    await this.assertSymbolFree(data.paperSymbol);
     this.assertBundleRange(data.rollsPerBundle, data.rollsPerBundleTolerance);
     const machines = await this.resolveMachines(machineIds);
     const saved = await this.itemRepo.save(
@@ -117,6 +131,9 @@ export class MaterialItemService {
     const item = await this.findOne(id);
     if (data.materialCode && data.materialCode !== item.materialCode) {
       await this.assertCodeFree(data.materialCode, id);
+    }
+    if (data.paperSymbol && data.paperSymbol !== item.paperSymbol) {
+      await this.assertSymbolFree(data.paperSymbol, id);
     }
     if (machineIds !== undefined) {
       item.machines = await this.resolveMachines(machineIds);
@@ -137,6 +154,16 @@ export class MaterialItemService {
   /* ==========================================================================
    * HELPER
    * ========================================================================== */
+
+  /** Pastikan simbol legenda belum dipakai material lain (exceptId = item yang sedang diubah). */
+  private async assertSymbolFree(paperSymbol: string, exceptId?: number) {
+    const existing = await this.itemRepo.findOne({ where: { paperSymbol } });
+    if (existing && existing.id !== exceptId) {
+      throw new ConflictException(
+        `Simbol ${paperSymbol} sudah dipakai material ${existing.materialCode}`,
+      );
+    }
+  }
 
   /** Pastikan Material Code belum dipakai item lain (exceptId = item yang sedang diubah). */
   private async assertCodeFree(materialCode: string, exceptId?: number) {

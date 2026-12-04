@@ -20,6 +20,7 @@ import { StickerService } from './sticker.service';
 import { CreateStickerBatchDto } from './dto/create-sticker-batch.dto';
 import { ListStickerQueryDto } from './dto/list-sticker-query.dto';
 import { StickerReasonDto } from './dto/sticker-reason.dto';
+import { WinderStatusQueryDto } from './dto/winder-status-query.dto';
 
 /* ==========================================================================
  * 1. HELPER
@@ -45,8 +46,8 @@ export class StickerController {
   // --- Cetak ---
 
   /**
-   * POST /batch - Cetak satu bundle: buat n stiker sekaligus (n = jumlah items, harus sesuai
-   * roll per bundle ± toleransi pada material). Input: materialItemId, picId, machineId (opsional bila
+   * POST /batch - Cetak satu winder roll: buat n stiker sekaligus (n = jumlah items, harus sesuai
+   * roll kecil per winder roll ± toleransi pada material). Input: materialItemId, picId, machineId (opsional bila
    * material hanya punya satu mesin), lotBatch, winderNo, slitterNo, items.
    * Mengembalikan stiker lengkap dengan Lot No. (frontend memakai hasil ini untuk preview dan cetak,
    * bukan nomor buatan sendiri).
@@ -65,12 +66,21 @@ export class StickerController {
   }
 
   /**
-   * GET /bundles - Daftar stiker dikelompokkan per bundle (per sekali cetak), berhalaman per bundle.
+   * GET /bundles - Daftar stiker dikelompokkan per cetakan (satu winder roll), berhalaman per kelompok.
    * Filter sama dengan GET /. Cetak ulang dan void tetap per stiker lewat /:id/reprint dan /:id/void.
    */
   @Get('bundles')
   findBundles(@Query() query: ListStickerQueryDto) {
     return this.service.findBundles(query);
+  }
+
+  /**
+   * GET /winder-status?materialItemId=&machineId=&lotBatch=&winderNo= - Berapa stiker yang sudah tercetak
+   * pada winder roll itu hari ini (lastWidth); form cetak memakainya untuk petunjuk lanjutan width.
+   */
+  @Get('winder-status')
+  winderStatus(@Query() query: WinderStatusQueryDto) {
+    return this.service.winderStatus(query);
   }
 
   /** GET /pics - Daftar PIC (id, fullname, username) untuk select search di form cetak. */

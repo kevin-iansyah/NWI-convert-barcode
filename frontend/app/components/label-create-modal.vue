@@ -23,11 +23,11 @@
             <!-- ===== Kiri: isian ===== -->
             <div class="space-y-4 min-w-0">
               <!-- No. Lot: mesin, lot, winder, slitter (tahun, bulan, tanggal, dan width otomatis) -->
-              <div class="space-y-3 rounded-2xl border border-slate-100 bg-slate-50/50 p-3 md:p-4">
-                <p class="text-[11px] font-black uppercase tracking-wider text-slate-500">No. Lot</p>
+              <div class="space-y-3">
+                <!-- <p class="text-[11px] font-black uppercase tracking-wider text-slate-500">No. Lot</p> -->
 
                 <ui-alert v-if="!lotSettingReady" variant="amber" :icon="Info">
-                  <template #description>Setting No. Lot material ini belum lengkap (mesin aktif dengan kode lot dan jumlah roll per bundle). Lengkapi di Master Material Item atau Master Mesin.</template>
+                  <template #description>Setting No. Lot material ini belum lengkap (mesin aktif dengan kode lot dan jumlah roll kecil per winder roll). Lengkapi di Master Material Item atau Master Mesin.</template>
                 </ui-alert>
 
                 <div class="grid grid-cols-2 gap-3">
@@ -48,7 +48,7 @@
 
                 <p class="text-[11px] text-slate-400 font-semibold">
                   Lot No.: <span class="font-mono font-bold text-slate-600">{{ lotKeyPreview ? `${lotKeyPreview}XX` : "-" }}</span>
-                  &bull; XX = nomor width otomatis (01, 02, ...), lanjut dari cetakan sebelumnya bila Mesin, Lot, Winder, dan Slitter sama.
+                  &bull; XX = nomor width otomatis (01, 02, ...), lanjut dari cetakan sebelumnya bila Mesin, Lot, dan Winder sama (Slitter boleh berbeda).
                 </p>
 
                 <!-- Saran dari cetakan terakhir material ini -->
@@ -56,9 +56,15 @@
                   <span>
                     Cetakan terakhir: <span class="font-mono font-bold text-slate-700">{{ lastSticker.lotNo }}</span> &bull; {{ formatWhen(lastSticker.createdAt) }}
                   </span>
-                  <button type="button" class="font-bold text-brand-navy hover:underline" @click="applyLast">Pakai isian ini</button>
-                  <button v-if="nextWinderText" type="button" class="font-bold text-brand-navy hover:underline" @click="useNextWinder">Winder berikutnya ({{ nextWinderText }})</button>
+                  <button v-if="nextWinderText" type="button" class="font-bold text-brand-navy hover:underline" @click="applyLast('next')">Winder berikutnya ({{ nextWinderText }})</button>
+                  <button type="button" class="font-bold text-brand-navy hover:underline" @click="applyLast('same')">Winder sama ({{ pad3(lastSticker.winderNo) }})</button>
                 </div>
+
+                <!-- Petunjuk lanjutan width bila winder yang diisi sudah pernah dicetak hari ini -->
+                <p v-if="winderLastWidth > 0" class="text-[11px] font-semibold" :class="winderLastWidth + count > MAX_WIDTH_NO ? 'text-rose-600' : 'text-amber-600'">
+                  Winder {{ winderInput }} sudah punya {{ winderLastWidth }} stiker, cetakan ini lanjut dari width {{ String(winderLastWidth + 1).padStart(2, "0") }}.
+                  <template v-if="winderLastWidth + count > MAX_WIDTH_NO">Jumlah stiker melebihi batas width {{ MAX_WIDTH_NO }}; kurangi jumlah atau periksa nomor Winder.</template>
+                </p>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -113,7 +119,7 @@
             <!-- ===== Kanan: preview ===== -->
             <div class="space-y-3 min-w-0">
               <div class="flex items-center justify-between">
-                <p class="text-[10px] font-black text-slate-400 tracking-widest uppercase">Preview stiker {{ previewIndex + 1 }} dari {{ count }}</p>
+                <p class="text-[11px] font-black text-slate-400 tracking-widest uppercase">Preview stiker {{ previewIndex + 1 }} dari {{ count }}</p>
                 <div class="flex items-center gap-1">
                   <ui-button variant="slate" tone="solid" :icon="ChevronLeft" icon-only :disabled="previewIndex <= 0" @click="previewIndex--"> </ui-button>
                   <ui-button variant="slate" tone="solid" :icon="ChevronRight" icon-only :disabled="previewIndex >= count - 1" @click="previewIndex++"> </ui-button>
@@ -121,31 +127,18 @@
               </div>
 
               <div class="overflow-auto rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3">
-                <label-sticker :sticker="previewSticker" :kind="config.kind" :width-mm="config.widthMm" :height-mm="config.heightMm" />
+                <label-sticker :sticker="previewSticker" :kind="config.kind" :mode="config.mode" :width-mm="size.widthMm" :height-mm="size.heightMm" />
               </div>
 
-              <div class="flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs font-semibold text-amber-800">
-                <span class="w-4 h-4 rounded-full border border-slate-300 shrink-0" :style="{ backgroundColor: item.paperColor }"></span>
-                <span>
-                  Pastikan kertas label terpasang: <strong>{{ item.paperColorName }}</strong>
-                </span>
-              </div>
               <p class="text-[11px] text-slate-400 font-semibold">Nomor width (XX) ditentukan sistem saat dicetak, jadi di preview masih "XX". Lot No. final ada pada stiker yang tercetak.</p>
             </div>
           </div>
 
-          <!-- Konfirmasi jumlah besar -->
-          <ui-alert v-if="needsConfirm" variant="amber" :icon="Info">
-            <template #description>
-              Anda akan mencetak <strong>{{ count }} stiker</strong>. Lanjutkan?
-            </template>
-          </ui-alert>
-
           <!-- Footer -->
           <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
-            <ui-button variant="slate" tone="soft" :disabled="submitting" @click="needsConfirm ? (needsConfirm = false) : close()">{{ needsConfirm ? "Kembali" : "Batal" }}</ui-button>
+            <ui-button variant="slate" tone="soft" :disabled="submitting" @click="close">Batal</ui-button>
             <ui-button variant="brand-navy" :icon="submitting ? SpinningLoader : Printer" :class="!canSubmit || submitting ? 'opacity-60 pointer-events-none' : ''" :disabled="!canSubmit || submitting" @click="onSubmit">
-              {{ submitting ? "Mencetak..." : needsConfirm ? `Ya, Cetak ${count} Stiker` : `Cetak ${count} Stiker` }}
+              {{ submitting ? "Mencetak..." : `Cetak ${count} Stiker` }}
             </ui-button>
           </div>
         </div>
@@ -161,7 +154,7 @@ import { X, Printer, Minus, Plus, ChevronLeft, ChevronRight, Loader2, Info } fro
 import { useApi } from "~/composable/useApi";
 import { useLabelConfig } from "~/composable/useLabelConfig";
 import { errorMessage } from "~/composable/useErrorMessage";
-import { buildLotKey, toDateParts } from "~/composable/useLotNumber";
+import { buildWinderKey, toDateParts } from "~/composable/useLotNumber";
 import type { MaterialItemRow, Paginated, PicOption, StickerRow, StickerView } from "~/types/labelTypes";
 
 const props = defineProps<{
@@ -175,12 +168,12 @@ const emit = defineEmits<{
   (e: "created", stickers: StickerRow[]): void;
 }>();
 
-/** Batas jumlah stiker yang memerlukan konfirmasi. Rentang jumlah sendiri mengikuti setting material (roll per bundle ± toleransi). */
-const CONFIRM_ABOVE = 10;
+/** Nomor width terbesar pada Lot No. (2 digit). Rentang jumlah stiker mengikuti setting material (roll kecil per winder roll ± toleransi). */
+const MAX_WIDTH_NO = 99;
 const LAST_PIC_KEY = "label_last_pic";
 
 const api = useApi();
-const { config } = useLabelConfig();
+const { config, size } = useLabelConfig();
 
 // ui-button meneruskan class ukuran ke ikon secara otomatis, jadi cukup menambah animate-spin.
 const SpinningLoader = () => h(Loader2, { class: "animate-spin" });
@@ -197,23 +190,26 @@ const picId = ref<number | null>(null);
 const pics = ref<PicOption[]>([]);
 const picsLoading = ref(false);
 const previewIndex = ref(0);
-const needsConfirm = ref(false);
 const submitting = ref(false);
 
 /* ---------- Setting No. Lot (dari master material) ---------- */
 
-/** Jumlah roll per bundle ± toleransi menentukan jumlah stiker yang boleh dicetak. */
+/** Jumlah roll kecil per winder roll ± toleransi menentukan jumlah stiker yang boleh dicetak. */
 const defaultCount = computed(() => props.item.rollsPerBundle ?? 1);
 const minCount = computed(() => Math.max(1, defaultCount.value - (props.item.rollsPerBundleTolerance ?? 0)));
 const maxCount = computed(() => defaultCount.value + (props.item.rollsPerBundleTolerance ?? 0));
 const countHint = computed(() => {
   const tol = props.item.rollsPerBundleTolerance ?? 0;
-  if (props.item.rollsPerBundle == null) return "Jumlah roll per bundle belum disetting.";
-  return tol > 0 ? `Setting: ${defaultCount.value} ± ${tol} roll per bundle (${minCount.value} - ${maxCount.value} stiker).` : `Setting: ${defaultCount.value} roll per bundle (jumlah tetap).`;
+  if (props.item.rollsPerBundle == null) return "Jumlah roll kecil per winder roll belum disetting.";
+  return tol > 0 ? `Setting: ${defaultCount.value} ± ${tol} roll kecil per winder roll (${minCount.value} - ${maxCount.value} stiker).` : `Setting: ${defaultCount.value} roll kecil per winder roll (jumlah tetap).`;
 });
 
 /** Hanya mesin aktif yang punya Kode Lot yang bisa dipakai; urutan pertama menjadi default. */
-const machineOptions = computed(() => (props.item.machines ?? []).filter((m) => m.isActive && m.lotCode).map((m) => ({ label: `${m.machineCode} (Lot ${m.lotCode})`, value: String(m.id) })));
+const machineOptions = computed(() =>
+  (props.item.machines ?? [])
+    .filter((m) => m.isActive && m.lotCode)
+    .map((m) => ({ label: `${m.machineCode} (Lot ${m.lotCode})`, value: String(m.id) })),
+);
 
 const lotSettingReady = computed(() => props.item.rollsPerBundle != null && machineOptions.value.length > 0);
 
@@ -250,11 +246,38 @@ watch(winderInput, (v) => {
 
 const selectedMachine = computed(() => (props.item.machines ?? []).find((m) => String(m.id) === machineKey.value) || null);
 
-/** Lot No. tanpa width untuk preview; null bila isian belum lengkap. */
+/** Lot No. tanpa width (mis. "215101-01001-1") untuk preview; null bila isian belum lengkap. */
 const lotKeyPreview = computed(() => {
   const lotCode = selectedMachine.value?.lotCode;
   if (!lotCode || !lotInput.value || !winderInput.value || !slitterInput.value) return null;
-  return buildLotKey({ machineLotCode: lotCode, lotBatch: Number(lotInput.value), winderNo: Number(winderInput.value), slitterNo: Number(slitterInput.value) }, toDateParts());
+  const winderKey = buildWinderKey({ machineLotCode: lotCode, lotBatch: Number(lotInput.value), winderNo: Number(winderInput.value) }, toDateParts());
+  return `${winderKey}-${slitterInput.value}`;
+});
+
+/* ---------- Petunjuk lanjutan width untuk winder yang diisi ---------- */
+
+/** Jumlah stiker yang sudah tercetak pada winder roll ini hari ini (dari server); 0 bila belum ada. */
+const winderLastWidth = ref(0);
+let winderStatusTimer: ReturnType<typeof setTimeout> | undefined;
+let winderStatusSeq = 0;
+
+watch([machineKey, lotInput, winderInput, () => props.modelValue], () => {
+  clearTimeout(winderStatusTimer);
+  winderLastWidth.value = 0;
+  const machineId = selectedMachine.value?.id;
+  if (!props.modelValue || !machineId || !lotInput.value || !winderInput.value) return;
+
+  const seq = ++winderStatusSeq;
+  winderStatusTimer = setTimeout(async () => {
+    try {
+      const res = await api<{ lastWidth: number }>("/sticker/winder-status", {
+        query: { materialItemId: props.item.id, machineId, lotBatch: Number(lotInput.value), winderNo: Number(winderInput.value) },
+      });
+      if (seq === winderStatusSeq) winderLastWidth.value = res.lastWidth;
+    } catch {
+      // abaikan: petunjuk bersifat opsional (server tetap menjaga nomor width)
+    }
+  }, 300);
 });
 
 /* ---------- Saran dari cetakan terakhir ---------- */
@@ -264,29 +287,29 @@ const lastSticker = ref<StickerRow | null>(null);
 
 const formatWhen = (iso: string) => new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
 
-/** Isi mesin, lot, winder, dan slitter dari stiker terakhir (mesin hanya bila masih tersedia). */
-const applyLast = () => {
+const pad3 = (n: number | null | undefined) => String(n ?? 0).padStart(3, "0");
+
+/** Winder setelah winder terakhir material ini (mis. 005 -> "006"). Null bila belum ada riwayat atau sudah 999. */
+const nextWinderNo = computed(() => {
+  const n = lastSticker.value?.winderNo;
+  return n != null && n < 999 ? n + 1 : null;
+});
+const nextWinderText = computed(() => (nextWinderNo.value === null ? "" : pad3(nextWinderNo.value)));
+
+/**
+ * Isi mesin, lot, slitter, dan winder dari stiker terakhir material ini. Satu cetakan = satu winder roll,
+ * jadi winder disarankan lanjut +1 ("next"); pilih "same" bila winder yang sama dicetak lagi (mis. slitter lain).
+ * Nomor winder tidak direset otomatis: tipe/material baru yang mulai dari 001 cukup diketik manual.
+ */
+const applyLast = (winder: "next" | "same" = "next") => {
   const last = lastSticker.value;
   if (!last || last.lotBatch === null || last.winderNo === null || last.slitterNo === null) return;
   if (last.machineId !== null && machineOptions.value.some((m) => m.value === String(last.machineId))) {
     machineKey.value = String(last.machineId);
   }
   lotInput.value = String(last.lotBatch);
-  winderInput.value = String(last.winderNo);
   slitterInput.value = String(last.slitterNo);
-};
-
-/** Winder setelah winder terakhir (mis. 001 -> "002"); kosong bila sudah 999. */
-const nextWinderText = computed(() => {
-  const n = lastSticker.value?.winderNo;
-  return n != null && n < 999 ? String(n + 1).padStart(3, "0") : "";
-});
-
-/** Pakai isian terakhir tetapi geser ke winder berikutnya (roll besar baru, width mulai lagi dari 01). */
-const useNextWinder = () => {
-  applyLast();
-  const n = lastSticker.value?.winderNo;
-  if (n != null && n < 999) winderInput.value = String(n + 1);
+  winderInput.value = String(winder === "next" && nextWinderNo.value !== null ? nextWinderNo.value : last.winderNo);
 };
 
 /** Ambil stiker terakhir dan isi otomatis. Hanya mengisi bila operator belum mengetik apa pun; gagal pun tidak masalah (hanya saran). */
@@ -295,7 +318,11 @@ const loadLastSticker = async () => {
   try {
     const res = await api<Paginated<StickerRow>>("/sticker", { query: { materialItemId: props.item.id, page: 1, limit: 1 } });
     lastSticker.value = res.data[0] ?? null;
-    if (!lotInput.value && !winderInput.value && !slitterInput.value) applyLast();
+    if (!lotInput.value && !winderInput.value && !slitterInput.value) {
+      applyLast("next");
+      // Material belum pernah dicetak (atau hanya stiker format lama): saran awal winder 001
+      if (!winderInput.value) winderInput.value = "1";
+    }
   } catch {
     // abaikan: saran bersifat opsional
   }
@@ -305,16 +332,24 @@ const loadLastSticker = async () => {
 const isValid = (v: number | string) => v === "" || (Number.isInteger(Number(v)) && Number(v) >= 0);
 const toNum = (v: number | string) => (v === "" ? null : Number(v));
 
-const canSubmit = computed(() => lotSettingReady.value && lotKeyPreview.value !== null && picId.value !== null && count.value >= minCount.value && count.value <= maxCount.value && rows.value.every((r) => isValid(r.hole) && isValid(r.addition)));
+const canSubmit = computed(
+  () =>
+    lotSettingReady.value &&
+    lotKeyPreview.value !== null &&
+    picId.value !== null &&
+    count.value >= minCount.value &&
+    count.value <= maxCount.value &&
+    winderLastWidth.value + count.value <= MAX_WIDTH_NO &&
+    rows.value.every((r) => isValid(r.hole) && isValid(r.addition)),
+);
 
-/** Ubah jumlah stiker (dibatasi roll per bundle ± toleransi); baris isian ditambah/dipotong tanpa menghapus yang sudah diisi. */
+/** Ubah jumlah stiker (dibatasi roll kecil per winder roll ± toleransi); baris isian ditambah/dipotong tanpa menghapus yang sudah diisi. */
 const setCount = (n: number) => {
   const next = Math.min(maxCount.value, Math.max(minCount.value, Math.floor(n) || minCount.value));
   while (rows.value.length < next) rows.value.push({ hole: "", addition: "" });
   rows.value.length = next;
   count.value = next;
   previewIndex.value = Math.min(previewIndex.value, next - 1);
-  needsConfirm.value = false;
 };
 
 // Kolom jumlah -> count: kolom kosong dibiarkan (sedang mengetik), selain itu dirapikan oleh setCount
@@ -354,6 +389,9 @@ const previewSticker = computed<StickerView>(() => {
     length: props.item.length,
     unit: props.item.unit,
     manufacturer: props.item.manufacturer,
+    paperColor: props.item.paperColor,
+    paperColorName: props.item.paperColorName,
+    paperSymbol: props.item.paperSymbol,
     hole: toNum(row.hole),
     addition: toNum(row.addition),
     picName: selectedPic.value?.fullname || "-",
@@ -380,13 +418,12 @@ watch(
   () => props.modelValue,
   async (open) => {
     if (!open) return;
-    // Jumlah stiker awal = roll per bundle; mesin default = opsi pertama (langsung terpilih bila hanya satu)
+    // Jumlah stiker awal = roll kecil per winder roll; mesin default = opsi pertama (langsung terpilih bila hanya satu)
     const initial = Math.min(maxCount.value, Math.max(minCount.value, defaultCount.value));
     rows.value = Array.from({ length: initial }, () => ({ hole: "", addition: "" }));
     count.value = initial;
     countInput.value = initial;
     previewIndex.value = 0;
-    needsConfirm.value = false;
     picId.value = null;
     machineKey.value = machineOptions.value[0]?.value ?? "";
     lotInput.value = "";
@@ -401,10 +438,6 @@ watch(
 
 const onSubmit = async () => {
   if (!canSubmit.value) return;
-  if (count.value > CONFIRM_ABOVE && !needsConfirm.value) {
-    needsConfirm.value = true;
-    return;
-  }
 
   submitting.value = true;
   try {
@@ -429,7 +462,6 @@ const onSubmit = async () => {
     toast?.error("Gagal Membuat Stiker", { description: errorMessage(err, "Terjadi kesalahan saat membuat stiker.") });
   } finally {
     submitting.value = false;
-    needsConfirm.value = false;
   }
 };
 </script>
