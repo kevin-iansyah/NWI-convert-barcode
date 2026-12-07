@@ -49,10 +49,20 @@
             <input v-model="dateTo" type="date" aria-label="Sampai tanggal" class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700" />
           </div>
 
+          <!-- Aksi massal untuk stiker yang dicentang -->
+          <div v-if="selectedStickers.length > 0" class="mx-4 mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-2.5 text-xs font-semibold text-slate-700">
+            <span><strong>{{ selectedStickers.length }}</strong> stiker dipilih</span>
+            <ui-button variant="brand-navy" tone="solid" :icon="Printer" @click="openReason('reprint', selectedStickers)">Cetak Ulang Terpilih</ui-button>
+            <button type="button" class="font-bold text-brand-navy hover:underline" @click="selectedIds.clear()">Batal pilih</button>
+          </div>
+
           <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-100 text-xs">
               <thead class="sticky top-0 z-10 bg-brand-blue backdrop-blur-md text-white text-[11px] uppercase font-bold tracking-wider shadow-[0_1px_0_rgba(15,23,42,.05)]">
                 <tr>
+                  <th class="px-3 md:px-5 py-3 md:py-4 text-left w-10">
+                    <input type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-brand-navy" aria-label="Pilih semua stiker yang bisa dicetak ulang" :checked="allSelected" :indeterminate="someSelected" :disabled="allPrintable.length === 0" @change="toggleAll" />
+                  </th>
                   <th class="px-3 md:px-5 py-3 md:py-4 text-left w-12">No</th>
                   <th class="px-3 md:px-5 py-3 md:py-4 text-left">Lot No.</th>
                   <th class="px-3 md:px-5 py-3 md:py-4 text-left">PIC</th>
@@ -67,20 +77,25 @@
               <tbody v-for="b in bundles" :key="b.key" class="divide-y divide-slate-50 text-slate-600">
                 <!-- Header winder roll (satu kali cetak); stiker lama tanpa batchId tampil tanpa header -->
                 <tr v-if="b.batchId" class="bg-slate-50/80 cursor-pointer hover:bg-slate-100/70 transition-colors" @click="toggleBundle(b.key)">
-                  <td colspan="9" class="px-3 md:px-5 py-2.5">
+                  <td colspan="10" class="px-3 md:px-5 py-2.5">
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                      <input type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-brand-navy" aria-label="Pilih semua stiker winder roll ini" :checked="bundleAllSelected(b)" :disabled="bundlePrintable(b).length === 0" @click.stop @change="toggleBundleSelection(b)" />
                       <component :is="isCollapsed(b.key) ? ChevronRight : ChevronDown" class="w-4 h-4 text-slate-400 shrink-0" />
                       <span class="font-mono font-bold text-slate-800">{{ lotRange(b) }}</span>
                       <ui-badge variant="emerald" tone="soft">{{ b.count }} stiker</ui-badge>
                       <ui-badge v-if="b.voidCount" variant="slate" tone="soft">{{ b.voidCount }} void</ui-badge>
                       <span class="text-[11px] font-semibold text-slate-500">Mesin {{ b.machineCode ?? "-" }} &bull; Lot {{ b.lotBatch ?? "-" }} &bull; Winder {{ pad3(b.winderNo) }} &bull; Slitter {{ b.slitterNo ?? "-" }}</span>
                       <span class="ml-auto whitespace-nowrap text-[11px] font-semibold text-slate-400">{{ b.picName }} &bull; {{ formatDateTime(b.createdAt) }}</span>
+                      <ui-button variant="blue" tone="solid" :disabled="bundlePrintable(b).length === 0" @click.stop="openReason('reprint', bundlePrintable(b))">Cetak Ulang Semua</ui-button>
                     </div>
                   </td>
                 </tr>
 
                 <template v-if="!b.batchId || !isCollapsed(b.key)">
                   <tr v-for="(s, idx) in b.stickers" :key="s.id" class="bg-white hover:bg-slate-50/50 transition-colors" :class="{ 'opacity-60': s.status === 'VOID' }">
+                    <td class="px-3 md:px-5 py-3 md:py-4">
+                      <input type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-brand-navy" aria-label="Pilih stiker" :checked="selectedIds.has(s.id)" :disabled="s.status === 'VOID'" @change="toggleOne(s)" />
+                    </td>
                     <td class="px-3 md:px-5 py-3 md:py-4 font-semibold text-slate-400">{{ idx + 1 }}</td>
                     <td class="px-3 md:px-5 py-3 md:py-4 font-bold text-slate-800 font-mono" :class="{ 'line-through': s.status === 'VOID' }">{{ s.lotNo }}</td>
                     <td class="px-3 md:px-5 py-3 md:py-4 font-medium">{{ s.picName }}</td>
@@ -92,10 +107,10 @@
                       <ui-badge :variant="s.status === 'VOID' ? 'slate' : 'emerald'" tone="soft">{{ s.status === "VOID" ? "Void" : "Printed" }}</ui-badge>
                     </td>
                     <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                      <div class="flex items-center justify-center gap-2">
+                      <div class="flex items-center justify-center gap-1">
                         <ui-button variant="brand-blue" tone="solid" @click="openPreview(s)">Preview</ui-button>
-                        <ui-button variant="blue" tone="solid" :disabled="s.status === 'VOID'" @click="openReason('reprint', s)">Cetak Ulang</ui-button>
-                        <ui-button variant="rose" tone="solid" :disabled="s.status === 'VOID'" @click="openReason('void', s)">Void</ui-button>
+                        <ui-button variant="blue" tone="solid" :disabled="s.status === 'VOID'" @click="openReason('reprint', [s])">Cetak Ulang</ui-button>
+                        <ui-button variant="rose" tone="solid" :disabled="s.status === 'VOID'" @click="openReason('void', [s])">Void</ui-button>
                       </div>
                     </td>
                   </tr>
@@ -119,11 +134,11 @@
 
   <!-- Modal -->
   <label-create-modal v-if="item" v-model="isCreateOpen" :item="item" @created="onCreated" />
-  <label-reason-modal v-model="isReasonOpen" :mode="reasonMode" :sticker="reasonTarget" :loading="reasonLoading" @confirm="onReasonConfirm" />
+  <label-reason-modal v-model="isReasonOpen" :mode="reasonMode" :stickers="reasonTargets" :loading="reasonLoading" @confirm="onReasonConfirm" />
   <label-preview-modal v-model="isPreviewOpen" :sticker="previewTarget" :kind="config.kind" :mode="config.mode" :width-mm="size.widthMm" :height-mm="size.heightMm" />
 
   <!-- Lembar cetak (tersembunyi di layar) -->
-  <label-print-sheet v-if="printQueue.length" :stickers="printQueue" :kind="config.kind" :mode="config.mode" :orientation="config.orientation" :width-mm="size.widthMm" :height-mm="size.heightMm" />
+  <label-print-sheet v-if="printQueue.length" :stickers="printQueue" :reprint="printAsReprint" :kind="config.kind" :mode="config.mode" :orientation="config.orientation" :width-mm="size.widthMm" :height-mm="size.heightMm" />
 </template>
 
 <script setup lang="ts">
@@ -204,6 +219,7 @@ const fetchStickers = async () => {
       },
     });
     bundles.value = res.data;
+    selectedIds.value.clear();
     applyMeta(res.meta);
   } catch (err: any) {
     console.error("Gagal memuat daftar stiker:", err);
@@ -254,13 +270,53 @@ const pad3 = (n: number | null) => (n == null ? "-" : String(n).padStart(3, "0")
 
 /* ---------- Cetak lewat dialog print browser ---------- */
 const printQueue = ref<StickerView[]>([]);
+/** true = yang sedang dicetak adalah cetak ulang: label diberi pita REPRINT. */
+const printAsReprint = ref(false);
 
-const printStickers = async (list: StickerView[]) => {
+const printStickers = async (list: StickerView[], reprint = false) => {
+  printAsReprint.value = reprint;
   printQueue.value = list;
   await nextTick();
   await new Promise((resolve) => setTimeout(resolve, 150)); // beri waktu SVG kode selesai dirender
-  window.addEventListener("afterprint", () => (printQueue.value = []), { once: true });
+  window.addEventListener(
+    "afterprint",
+    () => {
+      printQueue.value = [];
+      printAsReprint.value = false;
+    },
+    { once: true },
+  );
   window.print();
+};
+
+/* ---------- Pilih banyak stiker (checkbox) untuk cetak ulang ---------- */
+const selectedIds = ref(new Set<number>());
+
+/** Hanya stiker yang belum void yang bisa dicetak ulang. */
+const isPrintable = (s: StickerRow) => s.status !== "VOID";
+const allPrintable = computed(() => bundles.value.flatMap((b) => b.stickers).filter(isPrintable));
+const selectedStickers = computed(() => allPrintable.value.filter((s) => selectedIds.value.has(s.id)));
+const allSelected = computed(() => allPrintable.value.length > 0 && selectedStickers.value.length === allPrintable.value.length);
+const someSelected = computed(() => selectedStickers.value.length > 0 && !allSelected.value);
+
+const toggleOne = (s: StickerRow) => {
+  if (selectedIds.value.has(s.id)) selectedIds.value.delete(s.id);
+  else selectedIds.value.add(s.id);
+};
+const toggleAll = () => {
+  if (allSelected.value) selectedIds.value.clear();
+  else allPrintable.value.forEach((s) => selectedIds.value.add(s.id));
+};
+
+const bundlePrintable = (b: StickerBundle) => b.stickers.filter(isPrintable);
+const bundleAllSelected = (b: StickerBundle) => {
+  const list = bundlePrintable(b);
+  return list.length > 0 && list.every((s) => selectedIds.value.has(s.id));
+};
+const toggleBundleSelection = (b: StickerBundle) => {
+  const list = bundlePrintable(b);
+  if (bundleAllSelected(b)) list.forEach((s) => selectedIds.value.delete(s.id));
+  else list.forEach((s) => selectedIds.value.add(s.id));
 };
 
 /* ---------- Buat stiker ---------- */
@@ -279,30 +335,40 @@ const onCreated = async (created: StickerRow[]) => {
 /* ---------- Reprint & void ---------- */
 const isReasonOpen = ref(false);
 const reasonMode = ref<"reprint" | "void">("reprint");
-const reasonTarget = ref<StickerRow | null>(null);
+const reasonTargets = ref<StickerRow[]>([]);
 const reasonLoading = ref(false);
 
-const openReason = (mode: "reprint" | "void", sticker: StickerRow) => {
+/** Cetak ulang boleh banyak stiker sekaligus (satu kelompok atau hasil centang); void selalu satu stiker. */
+const openReason = (mode: "reprint" | "void", stickers: StickerRow[]) => {
+  if (stickers.length === 0) return;
   reasonMode.value = mode;
-  reasonTarget.value = sticker;
+  reasonTargets.value = stickers;
   isReasonOpen.value = true;
 };
 
 const onReasonConfirm = async (reason: string) => {
-  if (!reasonTarget.value) return;
+  const targets = reasonTargets.value;
+  if (targets.length === 0) return;
   reasonLoading.value = true;
   try {
-    const updated = await api<StickerRow>(`/sticker/${reasonTarget.value.id}/${reasonMode.value}`, {
-      method: "POST",
-      body: { reason },
-    });
-    isReasonOpen.value = false;
-    await fetchStickers();
-
     if (reasonMode.value === "reprint") {
-      toast?.success("Cetak Ulang", { description: `Stiker ${updated.lotNo} dicetak ulang (Lot No. tetap).` });
-      await printStickers([updated]);
+      const updated = await api<StickerRow[]>("/sticker/reprint", {
+        method: "POST",
+        body: { ids: targets.map((s) => s.id), reason },
+      });
+      isReasonOpen.value = false;
+      selectedIds.value.clear();
+      await fetchStickers();
+      toast?.success("Cetak Ulang", {
+        description: updated.length > 1 ? `${updated.length} stiker dicetak ulang (Lot No. tetap).` : `Stiker ${updated[0]?.lotNo} dicetak ulang (Lot No. tetap).`,
+      });
+      await printStickers(updated, true);
     } else {
+      const target = targets[0];
+      if (!target) return;
+      const updated = await api<StickerRow>(`/sticker/${target.id}/void`, { method: "POST", body: { reason } });
+      isReasonOpen.value = false;
+      await fetchStickers();
       toast?.success("Stiker Di-void", { description: `Stiker ${updated.lotNo} telah dibatalkan.` });
     }
   } catch (err: any) {

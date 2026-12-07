@@ -9,6 +9,7 @@ import { randomUUID } from 'crypto';
 import {
   DataSource,
   EntityManager,
+  In,
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
@@ -533,6 +534,56 @@ export class StickerService {
         actor,
       );
       return sticker;
+    });
+  }
+
+  /**
+   * Cetak ulang BANYAK stiker sekaligus (satu kelompok winder roll atau pilihan checkbox) dalam satu transaksi.
+   * Lot No. tidak berubah; tiap stiker mendapat penghitung cetak dan log sendiri. Bila ada id yang tidak
+   * ditemukan atau stiker yang sudah void, seluruh permintaan ditolak (tidak ada yang tercetak sebagian).
+   * Hasil diurutkan menurut id (urutan pembuatan = urutan width).
+   */
+  reprintMany(ids: number[], reason: string, actor: string | null) {
+    return this.dataSource.transaction(async (manager) => {
+      const stickers = await manager.find(Sticker, {
+        where: { id: In(ids) },
+        order: { id: 'ASC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (stickers.length !== ids.length) {
+        const found = new Set(stickers.map((s) => s.id));
+        const missing = ids.filter((id) => !found.has(id));
+        throw new NotFoundException(
+          `Stiker #${missing.join(', #')} tidak ditemukan`,
+        );
+      }
+
+      const voided = stickers.filter((s) => s.status === StickerStatus.VOID);
+      if (voided.length > 0) {
+        throw new ConflictException(
+          `Stiker ${voided.map((s) => s.lotNo).join(', ')} sudah void dan tidak bisa dicetak ulang`,
+        );
+      }
+
+      const now = new Date();
+      for (const sticker of stickers) {
+        sticker.printCount += 1;
+        sticker.lastPrintedAt = now;
+      }
+      await manager.save(stickers);
+      await manager.save(
+        stickers.map((sticker) =>
+          manager.create(StickerLog, {
+            stickerId: sticker.id,
+            lotNo: sticker.lotNo,
+            action: StickerAction.REPRINT,
+            reason,
+            actor,
+          }),
+        ),
+      );
+      return stickers;
     });
   }
 

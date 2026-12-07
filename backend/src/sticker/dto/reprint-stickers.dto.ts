@@ -26,10 +26,7 @@ export class ReprintStickersDto {
   ids!: number[];
 
   /** Alasan wajib, dicatat di log tiap stiker. */
-  @Transform(({ value }) => {
-    const input: unknown = value;
-    return typeof input === 'string' ? input.trim() : input;
-  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)

@@ -77,7 +77,7 @@
                   <ui-badge :variant="it.isActive ? 'emerald' : 'slate'" tone="soft">{{ it.isActive ? "Aktif" : "Nonaktif" }}</ui-badge>
                 </td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                  <div class="flex items-center justify-center gap-2">
+                  <div class="flex items-center justify-center gap-1">
                     <ui-button variant="blue" tone="solid" @click="openEditModal(it)">Edit</ui-button>
                     <ui-button :variant="it.isActive ? 'rose' : 'emerald'" tone="solid" :disabled="togglingId === it.id" @click="toggleActive(it)">
                       {{ it.isActive ? "Nonaktifkan" : "Aktifkan" }}

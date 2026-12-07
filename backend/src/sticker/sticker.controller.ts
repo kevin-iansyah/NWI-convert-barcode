@@ -19,6 +19,7 @@ import { UserRole } from '../user/entities/user-role.enum';
 import { StickerService } from './sticker.service';
 import { CreateStickerBatchDto } from './dto/create-sticker-batch.dto';
 import { ListStickerQueryDto } from './dto/list-sticker-query.dto';
+import { ReprintStickersDto } from './dto/reprint-stickers.dto';
 import { StickerReasonDto } from './dto/sticker-reason.dto';
 import { WinderStatusQueryDto } from './dto/winder-status-query.dto';
 
@@ -120,6 +121,15 @@ export class StickerController {
   }
 
   // --- Reprint & void ---
+
+  /**
+   * POST /reprint - Cetak ulang BANYAK stiker sekaligus ({ ids, reason }): satu kelompok winder roll atau
+   * pilihan checkbox. Lot No. tetap; ditolak seluruhnya bila ada stiker yang void atau tidak ditemukan.
+   */
+  @Post('reprint')
+  reprintMany(@Body() dto: ReprintStickersDto, @CurrentUser() user: AuthUser) {
+    return this.service.reprintMany(dto.ids, dto.reason, actorOf(user));
+  }
 
   /** POST /:id/reprint - Cetak ulang dengan Lot No. yang sama; alasan wajib. */
   @Post(':id/reprint')

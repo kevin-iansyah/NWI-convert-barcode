@@ -1,5 +1,8 @@
 <template>
   <div class="lbl" :class="kind === 'QR' ? 'is-qr' : 'is-bar'" :style="{ '--w': widthMm + 'mm', '--h': heightMm + 'mm' }">
+    <!-- Cetak ulang: pita hitam bertuliskan REPRINT di atas label agar tidak tertukar dengan cetakan asli -->
+    <div v-if="reprint" class="reprint-bar">REPRINT</div>
+
     <div class="lbl-head">
       <span class="head-text">{{ sticker.manufacturer }}</span>
 
@@ -85,10 +88,12 @@ const props = withDefaults(
     kind: LabelCodeKind;
     /** THERMAL = legenda hitam-putih (simbol); A4 = kotak legenda diwarnai sesuai warna material. */
     mode?: PrintMode;
+    /** true = label hasil cetak ulang: diberi pita REPRINT. */
+    reprint?: boolean;
     widthMm: number;
     heightMm: number;
   }>(),
-  { mode: "THERMAL" },
+  { mode: "THERMAL", reprint: false },
 );
 
 /* ---------- Legenda (snapshot saat cetak; stiker lama tanpa legenda tidak menampilkannya) ---------- */
@@ -140,6 +145,20 @@ const fields = computed(() => [
   font-family: Arial, Helvetica, sans-serif;
   line-height: 1.15;
   overflow: hidden;
+}
+.reprint-bar {
+  flex: none;
+  background: #000;
+  color: #fff;
+  text-align: center;
+  font-size: 0.9em;
+  font-weight: 900;
+  letter-spacing: 0.3em;
+  line-height: 1.1;
+  padding: 0.18em 0;
+  /* Cetak latar hitam apa adanya (browser biasanya menghilangkannya) */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .lbl-head {
   display: flex;

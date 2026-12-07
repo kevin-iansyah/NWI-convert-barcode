@@ -45,7 +45,7 @@
                 </ui-badge>
               </td>
               <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                <div class="flex items-center justify-center gap-2">
+                <div class="flex items-center justify-center gap-1">
                   <ui-button variant="blue" tone="solid" @click="openEditModal(u)">Edit</ui-button>
                   <ui-button variant="rose" tone="solid" @click="openDeleteModal(u)">Hapus</ui-button>
                 </div>

@@ -38,7 +38,7 @@
               </td>
               <td class="px-3 md:px-5 py-3 md:py-4 font-medium text-slate-500">{{ formatDate(m.updatedAt) }}</td>
               <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                <div class="flex items-center justify-center gap-2">
+                <div class="flex items-center justify-center gap-1">
                   <ui-button variant="blue" tone="solid" @click="openEditModal(m)">Edit</ui-button>
                   <ui-button :variant="m.isActive ? 'rose' : 'emerald'" tone="solid" :disabled="togglingId === m.id" @click="toggleActive(m)">
                     {{ m.isActive ? "Nonaktifkan" : "Aktifkan" }}

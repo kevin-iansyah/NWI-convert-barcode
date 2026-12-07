@@ -7,14 +7,14 @@
       <!-- A4: beberapa label per lembar, disusun dalam grid -->
       <template v-if="mode === 'A4'">
         <div v-for="(page, i) in pages" :key="i" class="a4-page">
-          <label-sticker v-for="s in page" :key="`${i}-${s.lotNo}`" :sticker="s" :kind="kind" :mode="mode" :width-mm="widthMm" :height-mm="heightMm" />
+          <label-sticker v-for="s in page" :key="`${i}-${s.lotNo}`" :sticker="s" :kind="kind" :mode="mode" :reprint="reprint" :width-mm="widthMm" :height-mm="heightMm" />
         </div>
       </template>
 
       <!-- Thermal: satu label per halaman sesuai ukuran kertas label -->
       <template v-else>
         <div v-for="s in stickers" :key="s.lotNo" class="label-print-page">
-          <label-sticker :sticker="s" :kind="kind" :mode="mode" :width-mm="widthMm" :height-mm="heightMm" />
+          <label-sticker :sticker="s" :kind="kind" :mode="mode" :reprint="reprint" :width-mm="widthMm" :height-mm="heightMm" />
         </div>
       </template>
     </div>
@@ -39,8 +39,10 @@ const props = withDefaults(
     widthMm: number;
     heightMm: number;
     orientation?: A4Orientation;
+    /** true = cetak ulang: semua label diberi pita REPRINT. */
+    reprint?: boolean;
   }>(),
-  { mode: "THERMAL", orientation: "AUTO" },
+  { mode: "THERMAL", orientation: "AUTO", reprint: false },
 );
 
 const layout = computed(() => computeA4Layout(Number(props.widthMm), Number(props.heightMm), props.orientation));
