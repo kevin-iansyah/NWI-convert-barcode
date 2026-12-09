@@ -190,6 +190,7 @@ const menuConfig: MenuSection[] = [
       // Tahap 2 (belum tersedia)
       { type: "link", name: "Riwayat Reprint & Void", path: "/riwayat", icon: "History", roles: ["SUPER_ADMIN", "ADMIN"], soon: true },
       { type: "link", name: "Laporan Produksi", path: "/laporan", icon: "ChartLine", roles: ["SUPER_ADMIN", "ADMIN"], soon: true },
+      { type: "link", name: "Konversi Kode", path: "/konversi-kode", icon: "Package", roles: ["SUPER_ADMIN", "UCI"] },
     ],
   },
   {

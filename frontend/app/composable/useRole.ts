@@ -18,6 +18,8 @@ export const useRole = () => {
   const isOperator = computed(() => role.value === "OPERATOR");
   // PIC = karyawan yang hanya dipilih sebagai penanggung jawab di label, tidak login
   const isPic = computed(() => role.value === "PIC");
+  // Karyawan UCI = untuk kasus konversi kode ke code
+  const isUci = computed(() => role.value === "UCI");
 
   // Permission Matrix
   const canManageUsers = computed(() => isSuperAdmin.value);
@@ -33,6 +35,7 @@ export const useRole = () => {
     isAdmin,
     isOperator,
     isPic,
+    isUci,
     canManageUsers,
     canManageMaster,
     canPrintLabel,

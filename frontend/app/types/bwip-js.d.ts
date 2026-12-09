@@ -12,6 +12,8 @@ declare module "bwip-js" {
     paddingheight?: number;
     [key: string]: unknown;
   }
-  const bwipjs: { toSVG(opts: RenderOptions): string };
+  const bwipjs: {
+    toCanvas(canvas: HTMLCanvasElement, arg1: { bcid: string; eclevel: string; paddingwidth: number; paddingheight: number; text: string; scale: number; backgroundcolor: string; } | { bcid: string; height: number; includetext: boolean; textxalign: string; textsize: number; paddingwidth: number; paddingheight: number; text: string; scale: number; backgroundcolor: string; }): unknown; toSVG(opts: RenderOptions): string 
+};
   export default bwipjs;
 }
