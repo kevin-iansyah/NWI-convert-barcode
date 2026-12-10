@@ -99,16 +99,30 @@ export class CreateMaterialItemDto {
   @IsPositive({ each: true })
   machineIds!: number[];
 
-  /** Jumlah roll kecil per bundle (angka pasti, mis. 4). */
+  /** Jumlah roll kecil per winder roll (angka pasti, mis. 34). */
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  rollsPerBundle!: number;
+  rollsPerWinder!: number;
 
-  /** Toleransi +/- jumlah roll per bundle; opsional, default 0 (harus pas). */
+  /** Toleransi +/- jumlah roll per winder roll; opsional, default 0 (harus pas). */
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  rollsPerBundleTolerance?: number;
+  rollsPerWinderTolerance?: number;
+
+  /** Jumlah roll kecil per bal pada packing list; opsional (null/kosong = bal ditutup manual). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  rollsPerBale?: number | null;
+
+  /** Toleransi +/- jumlah roll per bal; opsional, default 0 (harus pas). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  rollsPerBaleTolerance?: number;
 }

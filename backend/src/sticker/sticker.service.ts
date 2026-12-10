@@ -253,14 +253,14 @@ export class StickerService {
 
   /** Pastikan setting No. Lot material lengkap dan jumlah stiker sesuai roll kecil per winder roll ± toleransi. */
   private assertWinderRollCount(item: MaterialItem, count: number) {
-    const rolls = item.rollsPerBundle;
+    const rolls = item.rollsPerWinder;
     if (rolls == null || !item.machines?.length) {
       throw new BadRequestException(
         `Setting No. Lot material ${item.materialCode} belum lengkap (mesin dan jumlah roll kecil per winder roll). Lengkapi di Master Material Item`,
       );
     }
 
-    const tolerance = item.rollsPerBundleTolerance ?? 0;
+    const tolerance = item.rollsPerWinderTolerance ?? 0;
     const min = rolls - tolerance;
     const max = rolls + tolerance;
     if (count < min || count > max) {

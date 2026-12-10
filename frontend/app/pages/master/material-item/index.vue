@@ -39,6 +39,7 @@
                 <th class="px-3 md:px-5 py-3 md:py-4 text-right whitespace-nowrap">Panjang (m)</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-left">Mesin</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center whitespace-nowrap">Roll / Winder</th>
+                <th class="px-3 md:px-5 py-3 md:py-4 text-center whitespace-nowrap">Roll / Bal</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center">Legenda Label</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center">Status</th>
                 <th class="px-3 md:px-5 py-3 md:py-4 text-center w-52">Aksi Kontrol</th>
@@ -54,27 +55,34 @@
                 <td class="px-3 md:px-5 py-3 md:py-4 text-right font-medium tabular-nums">{{ formatNumber(it.length) }}</td>
                 <td class="px-3 md:px-5 py-3 md:py-4">
                   <div v-if="it.machines?.length" class="flex flex-wrap gap-1">
-                    <ui-badge v-for="m in it.machines" :key="m.id" :variant="m.isActive ? 'blue' : 'slate'" tone="soft">{{ m.machineCode }}</ui-badge>
+                    <ui-badge v-for="m in it.machines" :key="m.id" :variant="m.isActive ? 'blue' : 'slate'" tone="solid">{{ m.machineCode }}</ui-badge>
                   </div>
                   <span v-else class="text-slate-400">-</span>
                 </td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-center font-medium tabular-nums whitespace-nowrap">
-                  <template v-if="it.rollsPerBundle != null">
-                    {{ it.rollsPerBundle }}
-                    <span v-if="it.rollsPerBundleTolerance" class="text-slate-400">&plusmn; {{ it.rollsPerBundleTolerance }}</span>
+                  <template v-if="it.rollsPerWinder != null">
+                    {{ it.rollsPerWinder }}
+                    <span v-if="it.rollsPerWinderTolerance" class="text-slate-400">&plusmn; {{ it.rollsPerWinderTolerance }}</span>
+                  </template>
+                  <span v-else class="text-slate-400">-</span>
+                </td>
+                <td class="px-3 md:px-5 py-3 md:py-4 text-center font-medium tabular-nums whitespace-nowrap">
+                  <template v-if="it.rollsPerBale != null">
+                    {{ it.rollsPerBale }}
+                    <span v-if="it.rollsPerBaleTolerance" class="text-slate-400">&plusmn; {{ it.rollsPerBaleTolerance }}</span>
                   </template>
                   <span v-else class="text-slate-400">-</span>
                 </td>
                 <td class="px-3 md:px-5 py-3 md:py-4">
                   <div class="inline-flex items-center gap-2">
-                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: it.paperColor }">
+                    <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-800 text-slate-800" :style="{ backgroundColor: it.paperColor }">
                       <span v-if="it.paperSymbol" class="inline-flex h-4 w-4 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(it.paperSymbol)"></span>
                     </span>
                     <span class="font-semibold">{{ it.paperColorName }}</span>
                   </div>
                 </td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                  <ui-badge :variant="it.isActive ? 'emerald' : 'slate'" tone="soft">{{ it.isActive ? "Aktif" : "Nonaktif" }}</ui-badge>
+                  <ui-badge :variant="it.isActive ? 'emerald' : 'slate'" tone="solid">{{ it.isActive ? "Aktif" : "Nonaktif" }}</ui-badge>
                 </td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-center">
                   <div class="flex items-center justify-center gap-1">
@@ -163,13 +171,27 @@
 
                   <div class="grid grid-cols-2 gap-3">
                     <form-group label="Roll Kecil per Winder Roll">
-                      <ui-input v-model="form.rollsPerBundle" type="number" required placeholder="Contoh: 34" />
+                      <ui-input v-model="form.rollsPerWinder" type="number" required placeholder="Contoh: 34" />
                     </form-group>
                     <form-group label="Toleransi (±)">
-                      <ui-input v-model="form.rollsPerBundleTolerance" type="number" required placeholder="Contoh: 4 (0 = pas)" />
+                      <ui-input v-model="form.rollsPerWinderTolerance" type="number" required placeholder="Contoh: 4 (0 = pas)" />
                     </form-group>
                   </div>
-                  <p class="text-[11px] text-slate-400 font-semibold">Jumlah roll kecil hasil potong dari satu winder roll (roll besar). Rentang diterima: {{ bundleRangeText }}</p>
+                  <p class="text-[11px] text-slate-400 font-semibold">Jumlah roll kecil hasil potong dari satu winder roll (roll besar). Rentang diterima: {{ winderRangeText }}</p>
+                </div>
+
+                <!-- Setting Packing: jumlah roll per bal -->
+                <div class="space-y-3 rounded-2xl border border-slate-100 bg-slate-50/50 p-3 md:p-4">
+                  <p class="text-[11px] font-black uppercase tracking-wider text-slate-500">Setting Packing</p>
+                  <div class="grid grid-cols-2 gap-3">
+                    <form-group label="Roll per Bal">
+                      <ui-input v-model="form.rollsPerBale" type="number" placeholder="Contoh: 10 (kosong = manual)" />
+                    </form-group>
+                    <form-group label="Toleransi Bal (±)">
+                      <ui-input v-model="form.rollsPerBaleTolerance" type="number" placeholder="Contoh: 1 (0 = pas)" />
+                    </form-group>
+                  </div>
+                  <p class="text-[11px] text-slate-400 font-semibold">Jumlah roll kecil dalam satu bal pada packing list (satu bal boleh berisi roll dari beberapa winder). Boleh dikosongkan; bal lalu ditutup manual. Rentang diterima: {{ baleRangeText }}</p>
                 </div>
 
                 <form-group label="Warna Legenda Label (Cetak A4)">
@@ -222,7 +244,7 @@
 
                 <!-- Footer Buttons -->
                 <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
-                  <ui-button variant="slate" tone="soft" @click="closeModal" :disabled="isSubmitting">Batal</ui-button>
+                  <ui-button variant="slate" tone="solid" @click="closeModal" :disabled="isSubmitting">Batal</ui-button>
                   <ui-button variant="brand-navy" :icon="isSubmitting ? SpinningLoader : undefined" :class="isSubmitting ? 'opacity-70 pointer-events-none' : ''" @click="submitForm" :disabled="isSubmitting">{{ isSubmitText }}</ui-button>
                 </div>
               </form>
@@ -277,8 +299,10 @@ interface MaterialItemPayload {
   paperColorName: string;
   paperSymbol: string | null; // null = data lama yang belum dipilih
   machines: MachineOption[];
-  rollsPerBundle: number | null; // null = data lama yang belum dilengkapi
-  rollsPerBundleTolerance: number;
+  rollsPerWinder: number | null; // null = data lama yang belum dilengkapi
+  rollsPerWinderTolerance: number;
+  rollsPerBale: number | null; // null = belum disetting (bal ditutup manual)
+  rollsPerBaleTolerance: number;
   isActive: boolean;
 }
 
@@ -315,15 +339,25 @@ const emptyForm = () => ({
   paperColorName: "Kuning",
   paperSymbol: "",
   machineIds: [] as number[],
-  rollsPerBundle: "" as string | number,
-  rollsPerBundleTolerance: 0 as string | number,
+  rollsPerWinder: "" as string | number,
+  rollsPerWinderTolerance: 0 as string | number,
+  rollsPerBale: "" as string | number,
+  rollsPerBaleTolerance: 0 as string | number,
 });
 const form = ref(emptyForm());
 
-/** Rentang jumlah roll per bundle yang diterima, mis. "3 - 5 roll" atau "4 roll (pas)". */
-const bundleRangeText = computed(() => {
-  const rolls = Number(form.value.rollsPerBundle);
-  const tol = Number(form.value.rollsPerBundleTolerance) || 0;
+/** Rentang jumlah roll kecil per winder roll yang diterima, mis. "3 - 5 roll" atau "4 roll (pas)". */
+const winderRangeText = computed(() => {
+  const rolls = Number(form.value.rollsPerWinder);
+  const tol = Number(form.value.rollsPerWinderTolerance) || 0;
+  if (!rolls) return "-";
+  return tol > 0 ? `${rolls - tol} - ${rolls + tol} roll` : `${rolls} roll (pas)`;
+});
+
+/** Rentang jumlah roll per bal yang diterima; "-" bila belum diisi. */
+const baleRangeText = computed(() => {
+  const rolls = Number(form.value.rollsPerBale);
+  const tol = Number(form.value.rollsPerBaleTolerance) || 0;
   if (!rolls) return "-";
   return tol > 0 ? `${rolls - tol} - ${rolls + tol} roll` : `${rolls} roll (pas)`;
 });
@@ -439,8 +473,10 @@ const openEditModal = (item: MaterialItemPayload) => {
     paperColorName: item.paperColorName,
     paperSymbol: item.paperSymbol ?? "",
     machineIds: (item.machines ?? []).map((m) => m.id),
-    rollsPerBundle: item.rollsPerBundle ?? "",
-    rollsPerBundleTolerance: item.rollsPerBundleTolerance ?? 0,
+    rollsPerWinder: item.rollsPerWinder ?? "",
+    rollsPerWinderTolerance: item.rollsPerWinderTolerance ?? 0,
+    rollsPerBale: item.rollsPerBale ?? "",
+    rollsPerBaleTolerance: item.rollsPerBaleTolerance ?? 0,
   };
   isModalOpen.value = true;
 };
@@ -451,8 +487,8 @@ const closeModal = () => {
 
 const submitForm = async () => {
   // Validasi setting No. Lot di sisi klien (backend tetap memvalidasi ulang)
-  const rolls = Number(form.value.rollsPerBundle);
-  const tolerance = Number(form.value.rollsPerBundleTolerance) || 0;
+  const rolls = Number(form.value.rollsPerWinder);
+  const tolerance = Number(form.value.rollsPerWinderTolerance) || 0;
   if (form.value.machineIds.length === 0) {
     toast?.error("Mesin Belum Dipilih", { description: "Pilih minimal satu mesin yang digunakan untuk material ini." });
     return;
@@ -470,6 +506,19 @@ const submitForm = async () => {
     return;
   }
 
+  // Setting packing opsional: kosong = bal ditutup manual
+  const baleRaw = String(form.value.rollsPerBale ?? "").trim();
+  const bale = baleRaw === "" ? null : Number(baleRaw);
+  const baleTolerance = Number(form.value.rollsPerBaleTolerance) || 0;
+  if (bale !== null && (!Number.isInteger(bale) || bale < 1)) {
+    toast?.error("Jumlah Roll per Bal Tidak Valid", { description: "Isi dengan bilangan bulat minimal 1, atau kosongkan." });
+    return;
+  }
+  if (bale !== null && (!Number.isInteger(baleTolerance) || baleTolerance < 0 || baleTolerance >= bale)) {
+    toast?.error("Toleransi Bal Tidak Valid", { description: "Toleransi harus bilangan bulat 0 atau lebih, dan lebih kecil dari jumlah roll per bal." });
+    return;
+  }
+
   isSubmitting.value = true;
   try {
     const payload = {
@@ -482,8 +531,10 @@ const submitForm = async () => {
       paperColorName: form.value.paperColorName.trim(),
       paperSymbol: form.value.paperSymbol,
       machineIds: form.value.machineIds,
-      rollsPerBundle: rolls,
-      rollsPerBundleTolerance: tolerance,
+      rollsPerWinder: rolls,
+      rollsPerWinderTolerance: tolerance,
+      rollsPerBale: bale,
+      rollsPerBaleTolerance: bale === null ? 0 : baleTolerance,
     };
 
     if (isEditMode.value && selectedItemId.value) {

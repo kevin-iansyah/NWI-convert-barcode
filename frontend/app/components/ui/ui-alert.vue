@@ -42,7 +42,7 @@ const props = withDefaults(
   }>(),
   {
     variant: "slate",
-    tone: "soft",
+    tone: "solid",
     title: undefined,
     description: undefined,
     icon: undefined,

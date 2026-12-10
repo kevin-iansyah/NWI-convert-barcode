@@ -42,7 +42,7 @@
                 <td class="px-3 md:px-5 py-3 md:py-4">
                   <!-- Legenda yang tercetak di label: kotak warna berisi simbol + nama warna -->
                   <div class="inline-flex items-center gap-2">
-                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: it.paperColor }">
+                    <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-800 text-slate-800" :style="{ backgroundColor: it.paperColor }">
                       <span v-if="it.paperSymbol" class="inline-flex h-4 w-4 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(it.paperSymbol)"></span>
                     </span>
                     <span class="font-semibold">{{ it.paperColorName }}</span>

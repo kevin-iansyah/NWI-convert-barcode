@@ -90,7 +90,7 @@
                 </div>
                 <div class="max-h-64 overflow-y-auto rounded-xl border border-slate-200">
                   <table class="min-w-full text-xs">
-                    <thead class="sticky top-0 bg-slate-50 text-[11px] uppercase font-bold tracking-wider text-slate-500">
+                    <thead class="sticky top-0 z-[999] bg-slate-50 text-[11px] uppercase font-bold tracking-wider text-slate-500">
                       <tr>
                         <th class="px-3 py-2 text-left w-12">No</th>
                         <th class="px-3 py-2 text-left">Hole</th>
@@ -195,12 +195,12 @@ const submitting = ref(false);
 /* ---------- Setting No. Lot (dari master material) ---------- */
 
 /** Jumlah roll kecil per winder roll ± toleransi menentukan jumlah stiker yang boleh dicetak. */
-const defaultCount = computed(() => props.item.rollsPerBundle ?? 1);
-const minCount = computed(() => Math.max(1, defaultCount.value - (props.item.rollsPerBundleTolerance ?? 0)));
-const maxCount = computed(() => defaultCount.value + (props.item.rollsPerBundleTolerance ?? 0));
+const defaultCount = computed(() => props.item.rollsPerWinder ?? 1);
+const minCount = computed(() => Math.max(1, defaultCount.value - (props.item.rollsPerWinderTolerance ?? 0)));
+const maxCount = computed(() => defaultCount.value + (props.item.rollsPerWinderTolerance ?? 0));
 const countHint = computed(() => {
-  const tol = props.item.rollsPerBundleTolerance ?? 0;
-  if (props.item.rollsPerBundle == null) return "Jumlah roll kecil per winder roll belum disetting.";
+  const tol = props.item.rollsPerWinderTolerance ?? 0;
+  if (props.item.rollsPerWinder == null) return "Jumlah roll kecil per winder roll belum disetting.";
   return tol > 0 ? `Setting: ${defaultCount.value} ± ${tol} roll kecil per winder roll (${minCount.value} - ${maxCount.value} stiker).` : `Setting: ${defaultCount.value} roll kecil per winder roll (jumlah tetap).`;
 });
 
@@ -211,7 +211,7 @@ const machineOptions = computed(() =>
     .map((m) => ({ label: `${m.machineCode} (Lot ${m.lotCode})`, value: String(m.id) })),
 );
 
-const lotSettingReady = computed(() => props.item.rollsPerBundle != null && machineOptions.value.length > 0);
+const lotSettingReady = computed(() => props.item.rollsPerWinder != null && machineOptions.value.length > 0);
 
 const machineKey = ref("");
 const lotInput = ref("");

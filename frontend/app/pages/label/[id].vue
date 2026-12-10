@@ -18,14 +18,14 @@
       <loading-panel-table v-if="itemLoading" message="Memuat data material item..." />
 
       <div v-else-if="item" class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div v-for="info in itemInfo" :key="info.label" class="bg-white rounded-2xl px-4 py-3 border border-white/60">
-          <p class="text-[10px] font-bold text-slate-400 tracking-widest uppercase">{{ info.label }}</p>
-          <p class="mt-1 text-sm font-bold text-slate-700 truncate">{{ info.value }}</p>
+        <div v-for="info in itemInfo" :key="info.label" class="bg-brand-blue-500 rounded-2xl px-4 py-3">
+          <p class="text-[10px] font-bold text-white tracking-widest uppercase">{{ info.label }}</p>
+          <p class="mt-1 text-sm font-bold text-slate-200 truncate">{{ info.value }}</p>
         </div>
 
         <div class="col-span-2 md:col-span-5 flex items-center gap-2 rounded-xl bg-white border border-white/60 px-4 py-2.5 text-xs font-semibold text-slate-600">
-          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: item.paperColor }">
-            <span v-if="item.paperSymbol" class="inline-flex h-3.5 w-3.5 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(item.paperSymbol)"></span>
+          <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-800 text-slate-800" :style="{ backgroundColor: item.paperColor }">
+            <span v-if="item.paperSymbol" class="inline-flex h-4 w-4 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(item.paperSymbol)"></span>
           </span>
           <span>
             Legenda pada label: <strong>{{ item.paperColorName }}</strong>
@@ -82,8 +82,8 @@
                       <input type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-brand-navy" aria-label="Pilih semua stiker winder roll ini" :checked="bundleAllSelected(b)" :disabled="bundlePrintable(b).length === 0" @click.stop @change="toggleBundleSelection(b)" />
                       <component :is="isCollapsed(b.key) ? ChevronRight : ChevronDown" class="w-4 h-4 text-slate-400 shrink-0" />
                       <span class="font-mono font-bold text-slate-800">{{ lotRange(b) }}</span>
-                      <ui-badge variant="emerald" tone="soft">{{ b.count }} stiker</ui-badge>
-                      <ui-badge v-if="b.voidCount" variant="slate" tone="soft">{{ b.voidCount }} void</ui-badge>
+                      <ui-badge variant="emerald" tone="solid">{{ b.count }} stiker</ui-badge>
+                      <ui-badge v-if="b.voidCount" variant="slate" tone="solid">{{ b.voidCount }} void</ui-badge>
                       <span class="text-[11px] font-semibold text-slate-500">Mesin {{ b.machineCode ?? "-" }} &bull; Lot {{ b.lotBatch ?? "-" }} &bull; Winder {{ pad3(b.winderNo) }} &bull; Slitter {{ b.slitterNo ?? "-" }}</span>
                       <span class="ml-auto whitespace-nowrap text-[11px] font-semibold text-slate-400">{{ b.picName }} &bull; {{ formatDateTime(b.createdAt) }}</span>
                       <ui-button variant="blue" tone="solid" :disabled="bundlePrintable(b).length === 0" @click.stop="openReason('reprint', bundlePrintable(b))">Cetak Ulang Semua</ui-button>
@@ -104,7 +104,7 @@
                     <td class="px-3 md:px-5 py-3 md:py-4 font-medium whitespace-nowrap">{{ formatDateTime(s.createdAt) }}</td>
                     <td class="px-3 md:px-5 py-3 md:py-4 text-center tabular-nums">{{ s.printCount }}x</td>
                     <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                      <ui-badge :variant="s.status === 'VOID' ? 'slate' : 'emerald'" tone="soft">{{ s.status === "VOID" ? "Void" : "Printed" }}</ui-badge>
+                      <ui-badge :variant="s.status === 'VOID' ? 'slate' : 'emerald'" tone="solid">{{ s.status === "VOID" ? "Void" : "Printed" }}</ui-badge>
                     </td>
                     <td class="px-3 md:px-5 py-3 md:py-4 text-center">
                       <div class="flex items-center justify-center gap-1">
@@ -124,8 +124,8 @@
         <div v-if="bundles.length > 0" class="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 px-4 md:px-5 py-3">
           <p class="text-xs font-semibold text-slate-500">Halaman {{ page }} dari {{ totalPages }} &bull; {{ total }} winder roll</p>
           <div class="flex items-center gap-2">
-            <ui-button variant="slate" tone="soft" :icon="ChevronLeft" :disabled="page <= 1 || listLoading" @click="page--">Sebelumnya</ui-button>
-            <ui-button variant="slate" tone="soft" :disabled="page >= totalPages || listLoading" @click="page++">Berikutnya</ui-button>
+            <ui-button variant="slate" tone="solid" :icon="ChevronLeft" :disabled="page <= 1 || listLoading" @click="page--">Sebelumnya</ui-button>
+            <ui-button variant="slate" tone="solid" :disabled="page >= totalPages || listLoading" @click="page++">Berikutnya</ui-button>
           </div>
         </div>
       </div>

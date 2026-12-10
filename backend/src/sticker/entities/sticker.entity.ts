@@ -37,7 +37,7 @@ export class Sticker {
   lotNo!: string;
 
   /**
-   * Penanda satu kali cetak (satu bundle): semua stiker hasil satu createBatch berbagi batchId.
+   * Penanda satu kali cetak (satu winder roll): semua stiker hasil satu createBatch berbagi batchId.
    * Null = stiker lama (sebelum ada pengelompokan), tampil sebagai stiker tunggal.
    */
   @Index()

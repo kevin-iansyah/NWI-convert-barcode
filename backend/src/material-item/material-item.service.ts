@@ -113,7 +113,16 @@ export class MaterialItemService {
     const { machineIds, ...data } = dto;
     await this.assertCodeFree(data.materialCode);
     await this.assertSymbolFree(data.paperSymbol);
-    this.assertBundleRange(data.rollsPerBundle, data.rollsPerBundleTolerance);
+    this.assertToleranceRange(
+      data.rollsPerWinder,
+      data.rollsPerWinderTolerance,
+      'rollsPerWinder',
+    );
+    this.assertToleranceRange(
+      data.rollsPerBale,
+      data.rollsPerBaleTolerance,
+      'rollsPerBale',
+    );
     const machines = await this.resolveMachines(machineIds);
     const saved = await this.itemRepo.save(
       this.itemRepo.create({ ...data, machines }),
@@ -139,7 +148,16 @@ export class MaterialItemService {
       item.machines = await this.resolveMachines(machineIds);
     }
     Object.assign(item, data);
-    this.assertBundleRange(item.rollsPerBundle, item.rollsPerBundleTolerance);
+    this.assertToleranceRange(
+      item.rollsPerWinder,
+      item.rollsPerWinderTolerance,
+      'rollsPerWinder',
+    );
+    this.assertToleranceRange(
+      item.rollsPerBale,
+      item.rollsPerBaleTolerance,
+      'rollsPerBale',
+    );
     await this.itemRepo.save(item);
     return this.findOne(id);
   }
@@ -189,10 +207,14 @@ export class MaterialItemService {
   }
 
   /** Toleransi harus lebih kecil dari jumlah roll agar batas bawah (roll - toleransi) tetap minimal 1. */
-  private assertBundleRange(rolls?: number | null, tolerance?: number | null) {
+  private assertToleranceRange(
+    rolls: number | null | undefined,
+    tolerance: number | null | undefined,
+    field: string,
+  ) {
     if (rolls != null && (tolerance ?? 0) >= rolls) {
       throw new BadRequestException(
-        'rollsPerBundleTolerance harus lebih kecil dari rollsPerBundle',
+        `${field}Tolerance harus lebih kecil dari ${field}`,
       );
     }
   }

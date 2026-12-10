@@ -92,16 +92,30 @@ export class MaterialItem {
   machines!: Machine[];
 
   /**
-   * Jumlah roll kecil dari satu roll besar (per bundle), angka pasti (mis. 4).
+   * Jumlah roll kecil dari satu winder roll (roll besar), mis. 34. Rentang yang diterima saat cetak:
+   * rollsPerWinder ± rollsPerWinderTolerance.
    * Nullable agar data lama (dibuat sebelum kolom ini ada) tidak gagal saat sinkronisasi;
    * untuk material baru wajib diisi lewat DTO, material lama dilengkapi lewat Edit.
    */
   @Column({ type: 'int', nullable: true })
-  rollsPerBundle!: number | null;
+  rollsPerWinder!: number | null;
 
-  /** Toleransi +/- jumlah roll per bundle (mis. 1 berarti 4 ± 1 = 3..5). 0 = harus pas. */
+  /** Toleransi +/- jumlah roll per winder roll (mis. 4 berarti 34 ± 4 = 30..38). 0 = harus pas. */
   @Column({ type: 'int', default: 0 })
-  rollsPerBundleTolerance!: number;
+  rollsPerWinderTolerance!: number;
+
+  /* ----- Setting Packing (bal) ----- */
+
+  /**
+   * Jumlah roll kecil per bal pada packing list (bal = paket roll yang dikirim; boleh berisi roll dari beberapa
+   * winder). Opsional: bila diisi, bal otomatis tertutup saat jumlah ini tercapai; bila kosong, bal ditutup manual.
+   */
+  @Column({ type: 'int', nullable: true })
+  rollsPerBale!: number | null;
+
+  /** Toleransi +/- jumlah roll per bal (0 = harus pas). */
+  @Column({ type: 'int', default: 0 })
+  rollsPerBaleTolerance!: number;
 
   /** false = dinonaktifkan: tidak muncul untuk operator, riwayat lama tetap utuh. */
   @Column({ type: 'boolean', default: true })

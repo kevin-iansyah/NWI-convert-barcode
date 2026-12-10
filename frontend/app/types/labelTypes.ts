@@ -32,10 +32,13 @@ export interface MaterialItemRow {
   paperSymbol: string | null;
   /** Setting No. Lot: mesin yang boleh dipakai (urut Kode Mesin). */
   machines: MachineOption[];
-  /** Jumlah roll kecil per bundle; null = data lama yang belum dilengkapi. */
-  rollsPerBundle: number | null;
-  /** Toleransi +/- jumlah roll per bundle (0 = harus pas). */
-  rollsPerBundleTolerance: number;
+  /** Jumlah roll kecil per winder roll; null = data lama yang belum dilengkapi. */
+  rollsPerWinder: number | null;
+  /** Toleransi +/- jumlah roll per winder roll (0 = harus pas). */
+  rollsPerWinderTolerance: number;
+  /** Jumlah roll kecil per bal untuk packing list; null = belum disetting (bal ditutup manual). */
+  rollsPerBale: number | null;
+  rollsPerBaleTolerance: number;
   isActive: boolean;
 }
 
@@ -68,7 +71,7 @@ export interface StickerRow extends StickerView {
   lastPrintedAt: string;
   createdAt: string;
   voidReason: string | null;
-  /** Penanda satu kali cetak (bundle); null = stiker lama. */
+  /** Penanda satu kali cetak (satu winder roll); null = stiker lama. */
   batchId: string | null;
   /** Komponen Lot No.; null pada stiker format lama (sebelum setting No. Lot). */
   machineId: number | null;
@@ -79,7 +82,7 @@ export interface StickerRow extends StickerView {
   widthNo: number | null;
 }
 
-/** Satu bundle (satu kali cetak) dari GET /sticker/bundles. batchId null = stiker lama (satu stiker). */
+/** Satu kelompok cetakan (satu winder roll) dari GET /sticker/bundles. batchId null = stiker lama (satu stiker). */
 export interface StickerBundle {
   key: string;
   batchId: string | null;
