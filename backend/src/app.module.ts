@@ -12,6 +12,7 @@ import { AuthModule } from './auth/auth.module';
 import { MaterialItemModule } from './material-item/material-item.module';
 import { StickerModule } from './sticker/sticker.module';
 import { MachineModule } from './machine/machine.module';
+import { WarehouseModule } from './warehouse/warehouse.module';
 
 @Module({
   imports: [
@@ -115,6 +116,7 @@ import { MachineModule } from './machine/machine.module';
     MaterialItemModule,
     StickerModule,
     MachineModule,
+    WarehouseModule,
   ],
   controllers: [AppController],
   providers: [AppService],

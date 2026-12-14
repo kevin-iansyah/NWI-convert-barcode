@@ -73,6 +73,10 @@ export interface StickerRow extends StickerView {
   voidReason: string | null;
   /** Penanda satu kali cetak (satu winder roll); null = stiker lama. */
   batchId: string | null;
+  /** Posisi logistik: PENDING = belum masuk gudang, IN_STOCK = di gudang, SHIPPED = dikirim. */
+  stockStatus: "PENDING" | "IN_STOCK" | "SHIPPED";
+  /** Bal tempat roll berada; null = belum masuk bal. */
+  baleId: number | null;
   /** Komponen Lot No.; null pada stiker format lama (sebelum setting No. Lot). */
   machineId: number | null;
   machineCode: string | null;

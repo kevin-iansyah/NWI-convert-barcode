@@ -10,7 +10,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { MaterialItem } from '../../material-item/entities/material-item.entity';
-import { StickerStatus } from './sticker-status.enum';
+import { StickerStatus, StickerStock } from './sticker-status.enum';
 
 /** Kolom decimal dikembalikan driver sebagai string; transformer ini mengubahnya kembali ke number. */
 const decimalToNumber = {
@@ -138,6 +138,16 @@ export class Sticker {
   @Index()
   @Column({ type: 'enum', enum: StickerStatus, default: StickerStatus.PRINTED })
   status!: StickerStatus;
+
+  /** Posisi logistik: PENDING = belum masuk gudang, IN_STOCK = di gudang, SHIPPED = sudah dikirim. */
+  @Index()
+  @Column({ type: 'enum', enum: StickerStock, default: StickerStock.PENDING })
+  stockStatus!: StickerStock;
+
+  /** Bal tempat roll ini berada (id bal di sistem); null = belum masuk bal. */
+  @Index()
+  @Column({ type: 'int', nullable: true })
+  baleId!: number | null;
 
   /** Jumlah kali dicetak (cetak awal = 1, bertambah tiap reprint). */
   @Column({ type: 'int', default: 1 })

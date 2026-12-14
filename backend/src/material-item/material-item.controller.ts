@@ -57,7 +57,7 @@ export class MaterialItemController {
     @Query('page', new ParseIntPipe({ optional: true })) page?: number,
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ) {
-    const isManager = MANAGER_ROLES.includes(user.role);
+    const isManager = MANAGER_ROLES.includes(user.role as UserRole);
     const filter = {
       search,
       isActive: isManager ? boolParam(isActive) : true,

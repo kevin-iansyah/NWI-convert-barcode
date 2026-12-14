@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Matches } from 'class-validator';
 import { PaginationQueryDto } from 'src/common/pagination/pagination';
-import { StickerStatus } from '../entities/sticker-status.enum';
+import { StickerStatus, StickerStock } from '../entities/sticker-status.enum';
 
 /** Query daftar stiker: paginasi (page, limit) + filter. Semua filter opsional. */
 export class ListStickerQueryDto extends PaginationQueryDto {
@@ -18,6 +18,11 @@ export class ListStickerQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(StickerStatus)
   status?: StickerStatus;
+
+  /** Posisi logistik: PENDING (belum masuk gudang), IN_STOCK, atau SHIPPED. */
+  @IsOptional()
+  @IsEnum(StickerStock)
+  stockStatus?: StickerStock;
 
   /** Awal rentang tanggal cetak (YYYY-MM-DD, zona waktu pabrik). */
   @IsOptional()

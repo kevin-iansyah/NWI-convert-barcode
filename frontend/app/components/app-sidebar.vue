@@ -128,7 +128,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed } from "vue";
 import { useRoute } from "vue-router";
-import { X, Home, ChevronDown, LogOut, Users, Settings2, Printer, ScanBarcode, Package, History, ChartLine, Factory } from "@lucide/vue";
+import { X, Home, ChevronDown, LogOut, Users, Printer, ScanBarcode, Package, PackageCheck, History, ChartLine, Factory, ClipboardList, Truck, QrCode } from "@lucide/vue";
 import { useRole } from "~/composable/useRole";
 
 defineProps<{
@@ -142,7 +142,9 @@ defineEmits<{
 
 // ============================================
 // KONFIGURASI MENU (edit di sini kalau mau nambah/ubah menu)
-// Struktur: section -> items -> (link biasa) atau (group + children)
+// Struktur: section (= modul pekerjaan) -> items -> (link biasa) atau (group + children)
+// Urutan modul mengikuti alur kerja: Label -> Gudang -> (nanti) Packing/Pengiriman -> Laporan,
+// lalu Alat Bantu dan Master Data. Menu dengan `soon: true` tampil dengan badge "Soon".
 // Catatan: `path` pada MenuGroup cuma label/referensi, TIDAK dipakai lagi untuk
 // menentukan grup mana yang aktif — itu dihitung otomatis dari path children-nya
 // (lihat isGroupActive), supaya gak ada lagi typo/mismatch yang bikin grup gak kebuka.
@@ -179,35 +181,47 @@ interface MenuSection {
   items: MenuItem[];
 }
 
+// Kelompok role yang dipakai berulang (samakan dengan role pada controller backend modul terkait)
+const ROLES_OPERATOR = ["SUPER_ADMIN", "ADMIN", "OPERATOR"]; // pekerjaan harian: cetak label, terima barang
+const ROLES_ADMIN = ["SUPER_ADMIN", "ADMIN"];
+
 const menuConfig: MenuSection[] = [
   {
-    section: "Main Menu",
+    section: "Umum",
+    items: [{ type: "link", name: "Dashboard", path: "/", icon: "Home", soon: true }],
+  },
+  {
+    // Modul label: daftar item -> detail item -> buat stiker
+    section: "Label",
     items: [
-      { type: "link", name: "Dashboard", path: "/", icon: "Home", soon: true },
-      // Pintu masuk operator: daftar item -> detail item -> buat stiker
-      { type: "link", name: "Cetak Label", path: "/label", icon: "Printer", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"] },
-      { type: "link", name: "Cari Lot", path: "/lot", icon: "ScanBarcode", roles: ["SUPER_ADMIN", "ADMIN", "OPERATOR"], soon: true },
-      // Tahap 2 (belum tersedia)
-      { type: "link", name: "Riwayat Reprint & Void", path: "/riwayat", icon: "History", roles: ["SUPER_ADMIN", "ADMIN"], soon: true },
-      { type: "link", name: "Laporan Produksi", path: "/laporan", icon: "ChartLine", roles: ["SUPER_ADMIN", "ADMIN"], soon: true },
-      { type: "link", name: "Konversi Kode", path: "/konversi-kode", icon: "Package", roles: ["SUPER_ADMIN", "UCI"] },
+      { type: "link", name: "Cetak Label", path: "/label", icon: "Printer", roles: ROLES_OPERATOR },
+      { type: "link", name: "Cari Lot", path: "/lot", icon: "ScanBarcode", roles: ROLES_OPERATOR, soon: true },
+      { type: "link", name: "Riwayat Reprint & Void", path: "/riwayat", icon: "History", roles: ROLES_ADMIN, soon: true },
     ],
   },
   {
-    section: "Master",
+    // Modul gudang: roll yang sudah dibal dicatat masuk gudang; packing list menyusul
+    section: "Gudang",
     items: [
-      {
-        type: "group",
-        name: "Master",
-        path: "/master",
-        icon: "Settings2",
-        roles: ["SUPER_ADMIN", "ADMIN"],
-        children: [
-          { name: "Item", path: "/master/material-item", icon: "Package", roles: ["SUPER_ADMIN", "ADMIN"] },
-          { name: "Mesin", path: "/master/mesin", icon: "Factory", roles: ["SUPER_ADMIN", "ADMIN"] },
-          { name: "User", path: "/master/user", icon: "Users", roles: ["SUPER_ADMIN"] },
-        ],
-      },
+      { type: "link", name: "Terima Barang", path: "/gudang/terima", icon: "PackageCheck", roles: ROLES_OPERATOR },
+      { type: "link", name: "Riwayat Penerimaan", path: "/gudang", icon: "ClipboardList", roles: ROLES_OPERATOR },
+      { type: "link", name: "Packing List", path: "/packing-list", icon: "Truck", roles: ROLES_OPERATOR, soon: true },
+    ],
+  },
+  {
+    section: "Laporan",
+    items: [{ type: "link", name: "Laporan Produksi", path: "/laporan", icon: "ChartLine", roles: ROLES_ADMIN, soon: true }],
+  },
+  {
+    section: "Alat Bantu",
+    items: [{ type: "link", name: "Konversi Kode", path: "/konversi-kode", icon: "QrCode", roles: ["SUPER_ADMIN", "UCI"] }],
+  },
+  {
+    section: "Master Data",
+    items: [
+      { type: "link", name: "Item", path: "/master/material-item", icon: "Package", roles: ROLES_ADMIN },
+      { type: "link", name: "Mesin", path: "/master/mesin", icon: "Factory", roles: ROLES_ADMIN },
+      { type: "link", name: "User", path: "/master/user", icon: "Users", roles: ["SUPER_ADMIN"] },
     ],
   },
 ];
@@ -219,11 +233,14 @@ const iconMap: Record<string, any> = {
   Printer,
   ScanBarcode,
   Package,
+  PackageCheck,
   History,
   ChartLine,
   Users,
-  Settings2,
   Factory,
+  ClipboardList,
+  Truck,
+  QrCode,
 };
 
 // ---- Filter menu per role ----

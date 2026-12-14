@@ -55,7 +55,7 @@
                 <td class="px-3 md:px-5 py-3 md:py-4 text-right font-medium tabular-nums">{{ formatNumber(it.length) }}</td>
                 <td class="px-3 md:px-5 py-3 md:py-4">
                   <div v-if="it.machines?.length" class="flex flex-wrap gap-1">
-                    <ui-badge v-for="m in it.machines" :key="m.id" :variant="m.isActive ? 'blue' : 'slate'" tone="solid">{{ m.machineCode }}</ui-badge>
+                    <ui-badge v-for="m in it.machines" :key="m.id" :variant="m.isActive ? 'blue' : 'slate'" tone="soft">{{ m.machineCode }}</ui-badge>
                   </div>
                   <span v-else class="text-slate-400">-</span>
                 </td>
@@ -75,14 +75,14 @@
                 </td>
                 <td class="px-3 md:px-5 py-3 md:py-4">
                   <div class="inline-flex items-center gap-2">
-                    <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-800 text-slate-800" :style="{ backgroundColor: it.paperColor }">
+                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: it.paperColor }">
                       <span v-if="it.paperSymbol" class="inline-flex h-4 w-4 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(it.paperSymbol)"></span>
                     </span>
                     <span class="font-semibold">{{ it.paperColorName }}</span>
                   </div>
                 </td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-center">
-                  <ui-badge :variant="it.isActive ? 'emerald' : 'slate'" tone="solid">{{ it.isActive ? "Aktif" : "Nonaktif" }}</ui-badge>
+                  <ui-badge :variant="it.isActive ? 'emerald' : 'slate'" tone="soft">{{ it.isActive ? "Aktif" : "Nonaktif" }}</ui-badge>
                 </td>
                 <td class="px-3 md:px-5 py-3 md:py-4 text-center">
                   <div class="flex items-center justify-center gap-1">
@@ -244,7 +244,7 @@
 
                 <!-- Footer Buttons -->
                 <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
-                  <ui-button variant="slate" tone="solid" @click="closeModal" :disabled="isSubmitting">Batal</ui-button>
+                  <ui-button variant="slate" tone="soft" @click="closeModal" :disabled="isSubmitting">Batal</ui-button>
                   <ui-button variant="brand-navy" :icon="isSubmitting ? SpinningLoader : undefined" :class="isSubmitting ? 'opacity-70 pointer-events-none' : ''" @click="submitForm" :disabled="isSubmitting">{{ isSubmitText }}</ui-button>
                 </div>
               </form>

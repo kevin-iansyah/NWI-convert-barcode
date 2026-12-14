@@ -24,7 +24,11 @@ import { UserRole } from '../user/entities/user-role.enum';
 import { LotCounter } from './entities/lot-counter.entity';
 import { Sticker } from './entities/sticker.entity';
 import { StickerLog } from './entities/sticker-log.entity';
-import { StickerAction, StickerStatus } from './entities/sticker-status.enum';
+import {
+  StickerAction,
+  StickerStatus,
+  StickerStock,
+} from './entities/sticker-status.enum';
 import { CreateStickerBatchDto } from './dto/create-sticker-batch.dto';
 import { ListStickerQueryDto } from './dto/list-sticker-query.dto';
 import { WinderStatusQueryDto } from './dto/winder-status-query.dto';
@@ -358,6 +362,9 @@ export class StickerService {
     if (query.status) {
       qb.andWhere('s.status = :status', { status: query.status });
     }
+    if (query.stockStatus) {
+      qb.andWhere('s.stockStatus = :stock', { stock: query.stockStatus });
+    }
     if (query.search?.trim()) {
       qb.andWhere('LOWER(s.lotNo) LIKE :q', {
         q: `%${query.search.trim().toLowerCase()}%`,
@@ -593,6 +600,12 @@ export class StickerService {
       const sticker = await this.lockSticker(manager, id);
       if (sticker.status === StickerStatus.VOID) {
         throw new ConflictException(`Stiker ${sticker.lotNo} sudah void`);
+      }
+      // Roll yang sudah di gudang/dikirim tercatat di bal; bal harus dibatalkan dulu agar stok tidak tersembunyi
+      if (sticker.stockStatus !== StickerStock.PENDING) {
+        throw new ConflictException(
+          `Stiker ${sticker.lotNo} sudah masuk gudang. Batalkan bal-nya dulu sebelum di-void`,
+        );
       }
 
       sticker.status = StickerStatus.VOID;
