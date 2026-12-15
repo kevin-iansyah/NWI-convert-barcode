@@ -195,7 +195,7 @@ const menuConfig: MenuSection[] = [
     section: "Label",
     items: [
       { type: "link", name: "Cetak Label", path: "/label", icon: "Printer", roles: ROLES_OPERATOR },
-      { type: "link", name: "Cari Lot", path: "/lot", icon: "ScanBarcode", roles: ROLES_OPERATOR, soon: true },
+      { type: "link", name: "Cari Lot", path: "/lot", icon: "ScanBarcode", roles: ROLES_OPERATOR },
       { type: "link", name: "Riwayat Reprint & Void", path: "/riwayat", icon: "History", roles: ROLES_ADMIN, soon: true },
     ],
   },
@@ -205,7 +205,7 @@ const menuConfig: MenuSection[] = [
     items: [
       { type: "link", name: "Terima Barang", path: "/gudang/terima", icon: "PackageCheck", roles: ROLES_OPERATOR },
       { type: "link", name: "Riwayat Penerimaan", path: "/gudang", icon: "ClipboardList", roles: ROLES_OPERATOR },
-      { type: "link", name: "Packing List", path: "/packing-list", icon: "Truck", roles: ROLES_OPERATOR, soon: true },
+      { type: "link", name: "Packing List", path: "/packing-list", icon: "Truck", roles: ROLES_OPERATOR },
     ],
   },
   {

@@ -133,8 +133,9 @@ export class WarehouseService {
           hole: s.hole,
           addition: s.addition,
         })),
-        inStockCount: mine.filter((s) => s.stockStatus === StickerStock.IN_STOCK)
-          .length,
+        inStockCount: mine.filter(
+          (s) => s.stockStatus === StickerStock.IN_STOCK,
+        ).length,
         shippedCount: mine.filter((s) => s.stockStatus === StickerStock.SHIPPED)
           .length,
         printedAt: mine.reduce(
@@ -169,7 +170,9 @@ export class WarehouseService {
       }
 
       const allLots = dto.bales.flatMap((b) => b.lotNos);
-      const dupes = [...new Set(allLots.filter((l, i) => allLots.indexOf(l) !== i))];
+      const dupes = [
+        ...new Set(allLots.filter((l, i) => allLots.indexOf(l) !== i)),
+      ];
       if (dupes.length > 0) {
         throw new BadRequestException(
           `Lot No. dimasukkan lebih dari sekali: ${dupes.slice(0, 10).join(', ')}`,
@@ -186,7 +189,8 @@ export class WarehouseService {
       for (const lotNo of allLots) {
         const s = byLot.get(lotNo);
         if (!s) problems.push(`${lotNo} tidak ditemukan`);
-        else if (s.status === StickerStatus.VOID) problems.push(`${lotNo} sudah void`);
+        else if (s.status === StickerStatus.VOID)
+          problems.push(`${lotNo} sudah void`);
         else if (s.stockStatus !== StickerStock.PENDING) {
           problems.push(`${lotNo} sudah masuk gudang`);
         }
@@ -204,7 +208,9 @@ export class WarehouseService {
       const max = target == null ? null : target + tolerance;
       const outOfRange = dto.bales.map(
         (b) =>
-          min != null && max != null && (b.lotNos.length < min || b.lotNos.length > max),
+          min != null &&
+          max != null &&
+          (b.lotNos.length < min || b.lotNos.length > max),
       );
       dto.bales.forEach((b, i) => {
         if (outOfRange[i] && !b.confirmed) {
@@ -297,11 +303,18 @@ export class WarehouseService {
       .getManyAndCount();
 
     const bales = data.length
-      ? await this.baleRepo.find({ where: { receiptId: In(data.map((r) => r.id)) } })
+      ? await this.baleRepo.find({
+          where: { receiptId: In(data.map((r) => r.id)) },
+        })
       : [];
 
     return toPaginated(
-      data.map((r) => this.withSummary(r, bales.filter((b) => b.receiptId === r.id))),
+      data.map((r) =>
+        this.withSummary(
+          r,
+          bales.filter((b) => b.receiptId === r.id),
+        ),
+      ),
       total,
       page,
       limit,
@@ -352,7 +365,14 @@ export class WarehouseService {
         throw new ConflictException(`Bal ${bale.code} sudah dibatalkan`);
       }
       if (bale.status === BaleStatus.SHIPPED) {
-        throw new ConflictException(`Bal ${bale.code} sudah dikirim dan tidak bisa dibatalkan`);
+        throw new ConflictException(
+          `Bal ${bale.code} sudah dikirim dan tidak bisa dibatalkan`,
+        );
+      }
+      if (bale.packingListId !== null) {
+        throw new ConflictException(
+          `Bal ${bale.code} sedang dipakai packing list. Keluarkan dulu dari packing list`,
+        );
       }
 
       await manager.update(

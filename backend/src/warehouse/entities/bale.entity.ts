@@ -50,6 +50,15 @@ export class Bale {
   @Column({ type: 'int' })
   rollCount!: number;
 
+  /** Packing list yang memakai bal ini (draft maupun final); null = bebas. Bal hanya boleh di satu packing list. */
+  @Index()
+  @Column({ type: 'int', nullable: true })
+  packingListId!: number | null;
+
+  /** Urutan bal di packing list (1, 2, ...); nomor bal di dokumen = nomor awal + urutan - 1. */
+  @Column({ type: 'int', nullable: true })
+  packingPos!: number | null;
+
   /** Snapshot Lot No. isi bal, urut sesuai input. */
   @Column({ type: 'simple-json' })
   lotNos!: string[];

@@ -18,7 +18,7 @@
       <loading-panel-table v-if="itemLoading" message="Memuat data material item..." />
 
       <div v-else-if="item" class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div v-for="info in itemInfo" :key="info.label" class="bg-brand-blue rounded-2xl px-4 py-3">
+        <div v-for="info in itemInfo" :key="info.label" class="bg-blue-500 rounded-2xl px-4 py-3">
           <p class="text-[10px] font-bold text-slate-200 tracking-widest uppercase">{{ info.label }}</p>
           <p class="mt-1 text-sm font-bold text-white truncate">{{ info.value }}</p>
         </div>

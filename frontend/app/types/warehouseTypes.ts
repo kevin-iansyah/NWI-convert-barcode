@@ -38,6 +38,8 @@ export interface BaleRow {
   rollCount: number;
   lotNos: string[];
   outOfRange: boolean;
+  /** Packing list yang memakai bal ini; null = bebas. */
+  packingListId: number | null;
   status: BaleStatus;
   cancelReason: string | null;
   cancelledAt: string | null;

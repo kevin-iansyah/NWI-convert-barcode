@@ -5,6 +5,11 @@
 
     <!-- Table -->
     <div class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm w-full min-w-0 overflow-hidden">
+      <!-- Filter -->
+      <div class="p-4 max-w-lg">
+        <ui-input v-model="searchQuery" type="text" :icon="Search" placeholder="Cari Material Code, Product Name, atau Spec..." />
+      </div>
+
       <loading-panel-table v-if="loading" message="Memuat daftar material item..." />
 
       <empty-state-table v-else-if="items.length === 0" :icon="Package" message="Belum ada material item aktif." description="Minta admin menambahkan atau mengaktifkan material item di menu Master." />
@@ -12,11 +17,6 @@
       <empty-state-table v-else-if="filteredItems.length === 0" :icon="Search" message="Tidak ada material item yang cocok." description="Ubah kata kunci pencarian." />
 
       <div v-else>
-        <!-- Filter -->
-        <div class="p-4">
-          <ui-input v-model="searchQuery" type="text" :icon="Search" placeholder="Cari Material Code, Product Name, atau Spec..." />
-        </div>
-
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-100 text-xs">
             <thead class="sticky top-0 z-10 bg-brand-blue backdrop-blur-md text-white text-[11px] uppercase font-bold tracking-wider shadow-[0_1px_0_rgba(15,23,42,.05)]">
@@ -42,7 +42,7 @@
                 <td class="px-3 md:px-5 py-3 md:py-4 text-center">
                   <!-- Legenda yang tercetak di label: kotak warna berisi simbol + nama warna -->
                   <div class="inline-flex items-center gap-2">
-                    <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: it.paperColor }">
+                    <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-300 text-slate-800" :style="{ backgroundColor: it.paperColor }">
                       <span v-if="it.paperSymbol" class="inline-flex h-4 w-4 [&>svg]:h-full [&>svg]:w-full" v-html="symbolMarkup(it.paperSymbol)"></span>
                     </span>
                     <span class="font-semibold">{{ it.paperColorName }}</span>

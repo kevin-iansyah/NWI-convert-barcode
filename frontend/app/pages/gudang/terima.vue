@@ -6,133 +6,135 @@
       <ui-button variant="slate" tone="solid" :icon="ArrowLeft" @click="navigateTo('/gudang')">Daftar Penerimaan</ui-button>
     </div>
 
-    <!-- Pilih material -->
-    <div class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm p-4 md:p-6">
-      <loading-panel-table v-if="materialsLoading" message="Memuat daftar material..." />
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-        <div>
-          <ui-label>Material</ui-label>
-          <ui-select v-model="materialKey" :options="materialOptions" />
+    <div class="space-y-4 md:space-y-6">
+      <!-- Pilih material -->
+      <div class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm p-4 md:p-6">
+        <loading-panel-table v-if="materialsLoading" message="Memuat daftar material..." />
+        <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+          <div>
+            <ui-label>Material</ui-label>
+            <ui-select v-model="materialKey" :options="materialOptions" />
+          </div>
+          <p v-if="material" class="text-[11px] font-semibold text-slate-500">{{ baleSettingText }}</p>
+          <p v-else class="text-[11px] font-semibold text-slate-400">Pilih material yang diterima. Satu penerimaan hanya untuk satu material; ganti material akan mengosongkan daftar bal.</p>
         </div>
-        <p v-if="material" class="text-[11px] font-semibold text-slate-500">{{ baleSettingText }}</p>
-        <p v-else class="text-[11px] font-semibold text-slate-400">Pilih material yang diterima. Satu penerimaan hanya untuk satu material; ganti material akan mengosongkan daftar bal.</p>
       </div>
-    </div>
-
-    <div v-if="material" class="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
-      <!-- 1. Cari dan centang -->
-      <section class="lg:col-span-5 min-w-0 bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm p-4 md:p-5 space-y-4">
-        <div>
-          <h3 class="text-sm font-black text-slate-800">1. Cari dan centang roll</h3>
-          <p class="mt-1 text-[11px] text-slate-400 font-semibold">Cari satu Lot No.; semua roll dari winder yang sama yang belum masuk gudang akan muncul, tinggal dicentang.</p>
-        </div>
-
-        <ui-input v-model="search" type="text" :icon="Search" placeholder="Lot No. (mis. 22010 atau 216112-22010-102)" />
-
-        <loading-panel-table v-if="availLoading && winders.length === 0" message="Memuat roll..." />
-
-        <div v-else-if="winders.length === 0" class="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-xs font-semibold text-slate-400">
-          {{ appliedSearch ? "Tidak ada roll belum masuk gudang yang cocok dengan pencarian ini." : "Tidak ada roll yang menunggu masuk gudang untuk material ini." }}
-        </div>
-
-        <div v-else class="space-y-3">
-          <p v-if="!appliedSearch" class="text-[11px] font-semibold text-slate-400">Winder terbaru yang masih punya roll belum masuk gudang:</p>
-
-          <div v-for="w in winders" :key="w.winderKey" class="rounded-2xl border border-slate-100 bg-white">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-t-2xl border-b border-slate-100 bg-slate-50/70 px-3 py-2.5">
-              <input type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-brand-navy" aria-label="Pilih semua roll winder ini" :checked="winderAllSelected(w)" :disabled="remaining(w).length === 0" @change="toggleWinder(w)" />
-              <span class="font-mono text-xs font-bold text-slate-800">{{ w.winderKey }}</span>
-              <span class="text-[11px] font-semibold text-slate-500">{{ remaining(w).length }} roll belum masuk</span>
-              <span v-if="w.inStockCount" class="text-[11px] font-semibold text-emerald-600">{{ w.inStockCount }} sudah di gudang</span>
-              <span v-if="w.shippedCount" class="text-[11px] font-semibold text-slate-400">{{ w.shippedCount }} dikirim</span>
-              <span class="ml-auto whitespace-nowrap text-[11px] font-semibold text-slate-400">dicetak {{ formatDateTime(w.printedAt) }}</span>
-            </div>
-
-            <p v-if="remaining(w).length === 0" class="px-3 py-3 text-[11px] font-semibold text-slate-400">Semua roll winder ini sudah ada di daftar bal.</p>
-            <div v-else class="grid grid-cols-3 sm:grid-cols-4 gap-2 p-3">
-              <label
-                v-for="r in remaining(w)"
-                :key="r.id"
-                class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-xs font-bold transition-colors"
-                :class="[selected.has(r.lotNo) ? 'border-brand-navy bg-brand-navy/5 text-slate-900' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300', r.lotNo === highlightLot ? 'ring-2 ring-amber-400' : '']"
-                :title="r.lotNo"
-              >
-                <input type="checkbox" class="h-3.5 w-3.5 rounded border-slate-300 accent-brand-navy" :checked="selected.has(r.lotNo)" @change="toggleRoll(r)" />
-                {{ suffixOf(r.lotNo) }}
-              </label>
-            </div>
+  
+      <div v-if="material" class="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
+        <!-- 1. Cari dan centang -->
+        <section class="lg:col-span-5 min-w-0 bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm p-4 md:p-5 space-y-4">
+          <div>
+            <h3 class="text-sm font-black text-slate-800">1. Cari dan centang roll</h3>
+            <p class="mt-1 text-[11px] text-slate-400 font-semibold">Cari satu Lot No.; semua roll dari winder yang sama yang belum masuk gudang akan muncul, tinggal dicentang.</p>
           </div>
-
-          <p v-if="truncated" class="text-[11px] font-semibold text-amber-600">Hasil dipotong karena terlalu banyak winder. Persempit pencarian dengan Lot No. yang lebih lengkap.</p>
-        </div>
-
-        <!-- Tambahkan ke bal aktif -->
-        <div class="sticky bottom-3 z-10">
-          <ui-button variant="brand-navy" :icon="Plus" :class="selectedCount === 0 ? 'opacity-60 pointer-events-none' : ''" :disabled="selectedCount === 0" @click="addSelected">
-            {{ selectedCount === 0 ? "Centang roll untuk ditambahkan" : `Tambahkan ${selectedCount} roll ke Bal ${activeIndex + 1}` }}
-          </ui-button>
-        </div>
-      </section>
-
-      <!-- 2. Bal -->
-      <section class="lg:col-span-7 min-w-0 space-y-4">
-        <div class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm p-4 md:p-5 space-y-4">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-black text-slate-800">2. Bal</h3>
-              <p class="mt-1 text-[11px] text-slate-400 font-semibold">Klik sebuah bal untuk menjadikannya tujuan penambahan. Satu bal boleh berisi roll dari beberapa winder.</p>
-            </div>
-            <ui-button variant="blue" tone="solid" :icon="Plus" @click="addBale">Bal Baru</ui-button>
+  
+          <ui-input v-model="search" type="text" :icon="Search" placeholder="Lot No. (mis. 22010 atau 216112-22010-102)" />
+  
+          <loading-panel-table v-if="availLoading && winders.length === 0" message="Memuat roll..." />
+  
+          <div v-else-if="winders.length === 0" class="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-xs font-semibold text-slate-400">
+            {{ appliedSearch ? "Tidak ada roll belum masuk gudang yang cocok dengan pencarian ini." : "Tidak ada roll yang menunggu masuk gudang untuk material ini." }}
           </div>
-
-          <div class="space-y-3">
-            <div
-              v-for="(b, i) in bales"
-              :key="b.key"
-              class="cursor-pointer rounded-2xl border bg-white p-3 md:p-4 transition-colors"
-              :class="activeIndex === i ? 'border-brand-navy ring-2 ring-brand-navy/20' : 'border-slate-200 hover:border-slate-300'"
-              @click="activeIndex = i"
-            >
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span class="text-xs font-black text-slate-800">Bal {{ i + 1 }}</span>
-                <ui-badge :variant="stateVariant(baleState(b))" tone="solid">{{ stateText(b) }}</ui-badge>
-                <span v-if="activeIndex === i" class="text-[11px] font-bold text-brand-navy">tujuan penambahan</span>
-                <ui-button variant="brand-red" tone="solid" :icon="Trash2" icon-only :aria-label="`Hapus Bal ${i + 1}`" class="ml-auto" @click.stop="removeBale(i)"></ui-button>
+  
+          <div v-else class="space-y-3">
+            <p v-if="!appliedSearch" class="text-[11px] font-semibold text-slate-400">Winder terbaru yang masih punya roll belum masuk gudang:</p>
+  
+            <div v-for="w in winders" :key="w.winderKey" class="rounded-2xl border border-slate-100 bg-white">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-t-2xl border-b border-slate-100 bg-slate-50/70 px-3 py-2.5">
+                <input type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-brand-navy" aria-label="Pilih semua roll winder ini" :checked="winderAllSelected(w)" :disabled="remaining(w).length === 0" @change="toggleWinder(w)" />
+                <span class="font-mono text-xs font-bold text-slate-800">{{ w.winderKey }}</span>
+                <span class="text-[11px] font-semibold text-slate-500">{{ remaining(w).length }} roll belum masuk</span>
+                <span v-if="w.inStockCount" class="text-[11px] font-semibold text-emerald-600">{{ w.inStockCount }} sudah di gudang</span>
+                <span v-if="w.shippedCount" class="text-[11px] font-semibold text-slate-400">{{ w.shippedCount }} dikirim</span>
+                <span class="ml-auto whitespace-nowrap text-[11px] font-semibold text-slate-400">dicetak {{ formatDateTime(w.printedAt) }}</span>
               </div>
-
-              <p v-if="b.lotNos.length === 0" class="mt-2 text-[11px] font-semibold text-slate-400">Belum ada roll. Centang roll di sebelah kiri lalu tambahkan ke bal ini.</p>
-              <div v-else class="mt-3 space-y-2">
-                <div v-for="g in groupByWinder(b.lotNos)" :key="g.key" class="flex flex-wrap items-center gap-1.5">
-                  <span class="mr-1 font-mono text-[11px] font-bold text-slate-500">{{ g.key }}</span>
-                  <span v-for="r in g.rolls" :key="r.lotNo" class="inline-flex items-center gap-1 rounded-md bg-slate-200 px-2.5 py-1.5 font-mono text-[11px] font-bold text-slate-700">
-                    {{ r.suffix }}
-                    <button type="button" class="text-slate-400 hover:text-rose-600" :aria-label="`Keluarkan ${r.lotNo}`" @click.stop="removeRoll(i, r.lotNo)">
-                      <X class="h-3 w-3" />
-                    </button>
-                  </span>
+  
+              <p v-if="remaining(w).length === 0" class="px-3 py-3 text-[11px] font-semibold text-slate-400">Semua roll winder ini sudah ada di daftar bal.</p>
+              <div v-else class="grid grid-cols-3 sm:grid-cols-4 gap-2 p-3">
+                <label
+                  v-for="r in remaining(w)"
+                  :key="r.id"
+                  class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-xs font-bold transition-colors"
+                  :class="[selected.has(r.lotNo) ? 'border-brand-navy bg-brand-navy/5 text-slate-900' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300', r.lotNo === highlightLot ? 'ring-2 ring-amber-400' : '']"
+                  :title="r.lotNo"
+                >
+                  <input type="checkbox" class="h-3.5 w-3.5 rounded border-slate-300 accent-brand-navy" :checked="selected.has(r.lotNo)" @change="toggleRoll(r)" />
+                  {{ suffixOf(r.lotNo) }}
+                </label>
+              </div>
+            </div>
+  
+            <p v-if="truncated" class="text-[11px] font-semibold text-amber-600">Hasil dipotong karena terlalu banyak winder. Persempit pencarian dengan Lot No. yang lebih lengkap.</p>
+          </div>
+  
+          <!-- Tambahkan ke bal aktif -->
+          <div class="sticky bottom-3 z-10">
+            <ui-button variant="blue" :icon="Plus" :class="selectedCount === 0 ? 'opacity-60 pointer-events-none' : ''" :disabled="selectedCount === 0" @click="addSelected">
+              {{ selectedCount === 0 ? "Centang roll untuk ditambahkan" : `Tambahkan ${selectedCount} roll ke Bal ${activeIndex + 1}` }}
+            </ui-button>
+          </div>
+        </section>
+  
+        <!-- 2. Bal -->
+        <section class="lg:col-span-7 min-w-0 space-y-4 md:space-y-6">
+          <div class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm p-4 md:p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-black text-slate-800">2. Bal</h3>
+                <p class="mt-1 text-[11px] text-slate-400 font-semibold">Klik sebuah bal untuk menjadikannya tujuan penambahan. Satu bal boleh berisi roll dari beberapa winder.</p>
+              </div>
+              <ui-button variant="blue" tone="solid" :icon="Plus" @click="addBale">Bal Baru</ui-button>
+            </div>
+  
+            <div class="space-y-3">
+              <div
+                v-for="(b, i) in bales"
+                :key="b.key"
+                class="cursor-pointer rounded-2xl border bg-white p-3 md:p-4 transition-colors"
+                :class="activeIndex === i ? 'border-brand-navy ring-2 ring-brand-navy/20' : 'border-slate-200 hover:border-slate-300'"
+                @click="activeIndex = i"
+              >
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span class="text-xs font-black text-slate-800">Bal {{ i + 1 }}</span>
+                  <ui-badge :variant="stateVariant(baleState(b))" tone="solid">{{ stateText(b) }}</ui-badge>
+                  <span v-if="activeIndex === i" class="text-[11px] font-bold text-brand-navy">tujuan penambahan</span>
+                  <ui-button variant="rose" tone="solid" :icon="Trash2" icon-only :aria-label="`Hapus Bal ${i + 1}`" class="ml-auto" @click.stop="removeBale(i)"></ui-button>
+                </div>
+  
+                <p v-if="b.lotNos.length === 0" class="mt-2 text-[11px] font-semibold text-slate-400">Belum ada roll. Centang roll di sebelah kiri lalu tambahkan ke bal ini.</p>
+                <div v-else class="mt-3 space-y-2">
+                  <div v-for="g in groupByWinder(b.lotNos)" :key="g.key" class="flex flex-wrap items-center gap-1.5">
+                    <span class="mr-1 font-mono text-[11px] font-bold text-slate-500">{{ g.key }}</span>
+                    <span v-for="r in g.rolls" :key="r.lotNo" class="inline-flex items-center gap-1 rounded-md bg-slate-200 px-2.5 py-1.5 font-mono text-[11px] font-bold text-slate-700">
+                      {{ r.suffix }}
+                      <button type="button" class="text-slate-400 hover:text-rose-600" :aria-label="`Keluarkan ${r.lotNo}`" @click.stop="removeRoll(i, r.lotNo)">
+                        <X class="h-3 w-3" />
+                      </button>
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-
-        <!-- Simpan -->
-        <div class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm p-4 md:p-5 space-y-3">
-          <ui-input v-model="note" type="text" maxlength="255" placeholder="Catatan penerimaan (opsional)" />
-
-          <label v-if="outOfRangeCount > 0" class="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-800">
-            <input v-model="confirmOut" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-amber-300 accent-brand-navy" />
-            <span>Saya konfirmasi {{ outOfRangeCount }} bal berwarna kuning (jumlah di luar setting) sudah sesuai kondisi fisik.</span>
-          </label>
-
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-xs font-semibold text-slate-500">{{ filledBales.length }} bal &bull; {{ totalRolls }} roll</p>
-            <ui-button variant="brand-navy" :icon="PackageCheck" :class="!canSave ? 'opacity-60 pointer-events-none' : ''" :disabled="!canSave" @click="save">
-              {{ saving ? "Menyimpan..." : "Simpan Penerimaan" }}
-            </ui-button>
+  
+          <!-- Simpan -->
+          <div class="bg-white backdrop-blur-xl rounded-2xl border border-white/60 shadow-sm p-4 md:p-5 space-y-3">
+            <ui-input v-model="note" type="text" maxlength="255" placeholder="Catatan penerimaan (opsional)" />
+  
+            <label v-if="outOfRangeCount > 0" class="flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-800">
+              <input v-model="confirmOut" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-amber-300 accent-brand-navy" />
+              <span>Saya konfirmasi {{ outOfRangeCount }} bal berwarna kuning (jumlah di luar setting) sudah sesuai kondisi fisik.</span>
+            </label>
+  
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="text-xs font-semibold text-slate-500">{{ filledBales.length }} bal &bull; {{ totalRolls }} roll</p>
+              <ui-button variant="blue" :icon="PackageCheck" :class="!canSave ? 'opacity-60 pointer-events-none' : ''" :disabled="!canSave" @click="save">
+                {{ saving ? "Menyimpan..." : "Simpan Penerimaan" }}
+              </ui-button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   </div>
 </template>

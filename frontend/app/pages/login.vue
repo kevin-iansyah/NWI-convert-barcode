@@ -22,7 +22,7 @@
         </form-group>
 
         <Transition name="fade">
-          <ui-alert v-if="errorMessage" variant="brand-red" tone="solid" :icon="TriangleAlert" title="Terjadi Kesalahan" :description="errorMessage" />
+          <ui-alert v-if="errorMessage" variant="rose" tone="solid" :icon="TriangleAlert" title="Terjadi Kesalahan" :description="errorMessage" />
         </Transition>
 
         <div class="pt-2">

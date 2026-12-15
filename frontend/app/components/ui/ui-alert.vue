@@ -122,5 +122,5 @@ const containerClass = computed(() => cn("relative flex gap-3 rounded-2xl p-4", 
 
 const iconClass = computed(() => (props.tone === "soft" ? softTextMap[props.variant] : "text-white"));
 const titleClass = computed(() => (props.tone === "soft" ? softTextMap[props.variant] : "text-white"));
-const descriptionClass = computed(() => (props.tone === "soft" ? softTextMap[props.variant] : "text-white/80"));
+const descriptionClass = computed(() => (props.tone === "soft" ? softTextMap[props.variant] : "text-white/90"));
 </script>

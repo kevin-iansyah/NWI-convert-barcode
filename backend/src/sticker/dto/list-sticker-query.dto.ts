@@ -26,11 +26,15 @@ export class ListStickerQueryDto extends PaginationQueryDto {
 
   /** Awal rentang tanggal cetak (YYYY-MM-DD, zona waktu pabrik). */
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dateFrom harus berformat YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'dateFrom harus berformat YYYY-MM-DD',
+  })
   dateFrom?: string;
 
   /** Akhir rentang tanggal cetak (YYYY-MM-DD, zona waktu pabrik), inklusif. */
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dateTo harus berformat YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'dateTo harus berformat YYYY-MM-DD',
+  })
   dateTo?: string;
 }

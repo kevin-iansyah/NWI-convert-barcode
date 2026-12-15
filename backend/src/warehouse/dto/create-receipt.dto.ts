@@ -12,16 +12,11 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { trimEach, trimString } from 'src/common/transformers/trim.transformer';
 
 /** Batas jumlah bal per penerimaan dan roll per bal (mencegah salah ketik yang ekstrem). */
 export const MAX_BALES_PER_RECEIPT = 100;
 export const MAX_ROLLS_PER_BALE = 200;
-
-/** Rapikan tiap Lot No.: buang spasi di tepi. */
-const trimEach = ({ value }: { value: unknown }) =>
-  Array.isArray(value)
-    ? value.map((v) => (typeof v === 'string' ? v.trim() : v))
-    : value;
 
 export class ReceiptBaleDto {
   /** Lot No. lengkap isi bal (mis. 216112-22010-102), urut sesuai input. */
@@ -30,7 +25,10 @@ export class ReceiptBaleDto {
   @ArrayMaxSize(MAX_ROLLS_PER_BALE)
   @Transform(trimEach)
   @IsString({ each: true })
-  @Matches(/^\S+$/, { each: true, message: 'Lot No. tidak boleh mengandung spasi' })
+  @Matches(/^\S+$/, {
+    each: true,
+    message: 'Lot No. tidak boleh mengandung spasi',
+  })
   lotNos!: string[];
 
   /** true = penerima mengonfirmasi jumlah roll di luar rentang setting (mis. bal terakhir tidak penuh). */
@@ -46,7 +44,7 @@ export class CreateReceiptDto {
   materialItemId!: number;
 
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(trimString)
   @IsString()
   @MaxLength(255)
   note?: string;

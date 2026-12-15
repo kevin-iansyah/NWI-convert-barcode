@@ -10,6 +10,7 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
+import { trimString } from 'src/common/transformers/trim.transformer';
 
 /** Batas jumlah stiker per permintaan cetak ulang massal (cukup untuk beberapa winder roll sekaligus). */
 export const MAX_REPRINT_PER_REQUEST = 200;
@@ -26,7 +27,7 @@ export class ReprintStickersDto {
   ids!: number[];
 
   /** Alasan wajib, dicatat di log tiap stiker. */
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)

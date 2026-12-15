@@ -20,7 +20,7 @@
               <ui-button @click="cancel" :disabled="loading"  variant="slate">
                 {{ cancelLabel }}
               </ui-button>
-              <ui-button @click="confirm" :disabled="loading" variant="brand-red">
+              <ui-button @click="confirm" :disabled="loading" variant="rose">
                 <Loader2 v-if="loading" class="w-3.5 h-3.5 animate-spin shrink-0" />
                 <span>{{ loading ? loadingLabel : confirmLabel }}</span>
               </ui-button>

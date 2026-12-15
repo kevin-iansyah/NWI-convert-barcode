@@ -4,30 +4,31 @@
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-20">
       <page-header :title="receipt ? (receipt.receiptNo ?? `Penerimaan #${receipt.id}`) : 'Detail Penerimaan'" :subtitle="receipt ? `${receipt.materialCode} • ${receipt.productName}` : 'Memuat data...'" />
       <div class="flex items-center gap-2">
-        <ui-button variant="slate" tone="soft" :icon="ArrowLeft" @click="navigateTo('/gudang')">Daftar Penerimaan</ui-button>
+        <ui-button variant="slate" tone="solid" :icon="ArrowLeft" @click="navigateTo('/gudang')">Daftar Penerimaan</ui-button>
         <ui-button variant="brand-navy" :icon="PackageCheck" @click="navigateTo('/gudang/terima')">Terima Barang</ui-button>
       </div>
     </div>
 
     <loading-panel-table v-if="loading && !receipt" message="Memuat detail penerimaan..." />
 
-    <template v-else-if="receipt">
+    <div class="space-y-4 md:space-y-6" v-else-if="receipt">
       <!-- Ringkasan -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div v-for="info in summary" :key="info.label" class="bg-white rounded-2xl px-4 py-3 border border-white/60">
-          <p class="text-[10px] font-bold text-slate-400 tracking-widest uppercase">{{ info.label }}</p>
-          <p class="mt-1 text-sm font-bold text-slate-700 truncate">{{ info.value }}</p>
+        <div v-for="info in summary" :key="info.label" class="bg-blue-500 rounded-2xl px-4 py-3">
+          <p class="text-[10px] font-bold text-slate-200 tracking-widest uppercase">{{ info.label }}</p>
+          <p class="mt-1 text-sm font-bold text-white truncate">{{ info.value }}</p>
         </div>
-        <div v-if="receipt.note" class="col-span-2 md:col-span-4 rounded-xl bg-white border border-white/60 px-4 py-2.5 text-xs font-semibold text-slate-600">Catatan: {{ receipt.note }}</div>
       </div>
 
+      <div v-if="receipt.note" class="w-full rounded-xl bg-white border border-white/60 px-4 py-2.5 text-xs font-semibold text-slate-600">Catatan: {{ receipt.note }}</div>
+
       <!-- Bal -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
         <div v-for="b in receipt.bales" :key="b.id" class="bg-white rounded-2xl border border-white/60 shadow-sm p-4 md:p-5 space-y-3" :class="b.status === 'CANCELLED' ? 'opacity-70' : ''">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="text-sm font-black text-slate-800">Bal {{ b.baleNo }}</span>
             <span class="font-mono text-[11px] font-bold text-slate-400">{{ b.code ?? `#${b.id}` }}</span>
-            <span class="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider" :class="statusClass(b.status)">{{ statusText(b.status) }}</span>
+            <ui-badge :variant="statusVariant(b.status)" tone="solid" class="font-black">{{ statusText(b.status) }}</ui-badge>
             <span v-if="b.outOfRange" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-700">Jumlah dikonfirmasi</span>
             <span class="ml-auto text-xs font-bold text-slate-600">{{ b.rollCount }} roll</span>
           </div>
@@ -41,12 +42,13 @@
 
           <p v-if="b.status === 'CANCELLED'" class="rounded-xl bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700">Dibatalkan {{ b.cancelledAt ? formatDateTime(b.cancelledAt) : "" }} oleh {{ b.cancelledBy ?? "-" }}: {{ b.cancelReason }}</p>
 
-          <div v-if="b.status === 'IN_STOCK'" class="flex justify-end pt-1">
-            <ui-button variant="rose" tone="soft" :icon="Ban" @click="openCancel(b)">Batalkan Bal</ui-button>
+          <p v-if="b.status === 'IN_STOCK' && b.packingListId" class="text-[11px] font-semibold text-amber-600">Sedang dipakai packing list. Keluarkan dulu dari packing list untuk membatalkan bal ini.</p>
+          <div v-else-if="b.status === 'IN_STOCK'" class="flex justify-end pt-1">
+            <ui-button variant="rose" tone="solid" :icon="Ban" @click="openCancel(b)">Batalkan Bal</ui-button>
           </div>
         </div>
       </div>
-    </template>
+    </div>
 
     <bale-cancel-modal v-model="isCancelOpen" :bale="cancelTarget" :loading="cancelLoading" @confirm="onCancelConfirm" />
   </div>
@@ -97,7 +99,7 @@ const summary = computed(() => {
 });
 
 const statusText = (s: BaleStatus) => ({ IN_STOCK: "Di Gudang", SHIPPED: "Dikirim", CANCELLED: "Dibatalkan" })[s];
-const statusClass = (s: BaleStatus) => ({ IN_STOCK: "bg-emerald-100 text-emerald-700", SHIPPED: "bg-slate-200 text-slate-600", CANCELLED: "bg-rose-100 text-rose-700" })[s];
+const statusVariant = (s: BaleStatus) => ({ IN_STOCK: "emerald", SHIPPED: "slate", CANCELLED: "rose" })[s] as "emerald" | "slate" | "rose";
 
 /* ---------- Batalkan bal ---------- */
 const isCancelOpen = ref(false);
